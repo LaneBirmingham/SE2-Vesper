@@ -1,0 +1,23 @@
+<Project>
+  <!--
+    Shared settings for every project in SE2Vesper/ (the plugin, its loader, tests and tools).
+
+    The game targets .NET 9 (SpaceEngineers2.runtimeconfig.json), so every assembly the game loads targets net9.0.
+    Game2Dir: the game's Game2 folder. Found through Steam and remembered in Game2Dir.local.props; SE2_INSTALL_DIR
+    (the folder holding Game2) or -p:Game2Dir=... override it.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <!-- One version for the whole system: package.ps1 passes pyproject.toml's version. -->
+    <Version Condition="'$(Version)' == ''">0.2.0</Version>
+    <Authors>Lane Birmingham</Authors>
+    <Product>SE2 Vesper</Product>
+    <Game2Dir Condition="'$(Game2Dir)' == '' and '$(SE2_INSTALL_DIR)' != ''">$(SE2_INSTALL_DIR)\Game2</Game2Dir>
+  </PropertyGroup>
+</Project>

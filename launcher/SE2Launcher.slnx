@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SE2Launcher.Core/SE2Launcher.Core.csproj" />
+    <Project Path="src/SE2Launcher/SE2Launcher.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SE2Launcher.Tests/SE2Launcher.Tests.csproj" />
+  </Folder>
+</Solution>

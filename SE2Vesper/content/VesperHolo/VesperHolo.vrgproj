@@ -1,0 +1,38 @@
+{
+  "$Bundles": {
+    "System.Runtime": "1.0.0.0",
+    "VRage": "0.12.9.606"
+  },
+  "$Type": "VRage:Keen.VRage.Core.Project.VRageProjectData",
+  "$Value": {
+    "Name": "VesperHolo",
+    "Version": null,
+    "Type": "Mod",
+    "ProjectID": {
+      "Guid": "cdfd5481-c4ac-40af-ba46-fe6249d459b7",
+      "ModId": null,
+      "ServiceId": ""
+    },
+    "ModSetup": null,
+    "ProjectDependencies": [
+      {
+        "Guid": "56dacb76-e25e-468a-9432-21964a9a0569",
+        "ModId": null,
+        "ServiceId": ""
+      }
+    ],
+    "ProjectDirectories": [],
+    "UsedBuildStream": "",
+    "DefinitionSetNames": [
+      "World"
+    ],
+    "GameExecutable": "",
+    "GameExecutableSearchPaths": [],
+    "ReferencedAssemblies": [],
+    "ReferencedAssembliesSearchPaths": [],
+    "EditorExtensionAssemblies": [],
+    "EditorExtensionAssembliesSearchPaths": [],
+    "SkipContentMounting": false,
+    "EnableIgnoreProcessingErrorFlags": false
+  }
+}

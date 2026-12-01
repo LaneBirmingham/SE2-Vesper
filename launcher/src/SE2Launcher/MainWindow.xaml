@@ -1,0 +1,179 @@
+<Window x:Class="SE2Launcher.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:SE2Launcher"
+        Title="SE2 Launcher" Icon="app.ico" Width="760" Height="760" MinWidth="620" MinHeight="560"
+        WindowStartupLocation="CenterScreen" Background="{StaticResource Bg}"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        Foreground="{StaticResource Text}" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13"
+        TextOptions.TextFormattingMode="Display">
+
+    <Grid x:Name="Root" Background="{StaticResource Bg}" TextElement.Foreground="{StaticResource Text}"
+          TextElement.FontFamily="Segoe UI Variable Text, Segoe UI" TextElement.FontSize="13">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <Border Grid.Row="0" Padding="28,24,20,20">
+            <Border.Background>
+                <RadialGradientBrush Center="0.08,0" GradientOrigin="0.08,0" RadiusX="0.9" RadiusY="1.6">
+                    <GradientStop Color="#13314A" Offset="0" />
+                    <GradientStop Color="#0A0E13" Offset="1" />
+                </RadialGradientBrush>
+            </Border.Background>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="8" Height="8" Fill="{StaticResource Accent}" VerticalAlignment="Center" Margin="0,0,8,0">
+                            <Ellipse.Effect><DropShadowEffect Color="#3FB6FF" BlurRadius="10" ShadowDepth="0" Opacity="0.9" /></Ellipse.Effect>
+                        </Ellipse>
+                        <TextBlock Text="PLUGIN LAUNCHER" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Accent}" />
+                        <TextBlock Text="{Binding Version}" FontSize="11" Foreground="{StaticResource Faint}" Margin="8,0,0,0" />
+                    </StackPanel>
+                    <TextBlock Text="Space Engineers 2" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="28" FontWeight="SemiBold" Margin="0,6,0,0" />
+                    <TextBlock Text="{Binding Subtitle}" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" VerticalAlignment="Top" Orientation="Horizontal">
+                    <Border CornerRadius="13" Background="#0F1A24" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="12,5" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="8" Height="8" Fill="{Binding GameLevel, Converter={StaticResource LevelBrush}}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBlock Text="{Binding GameStatus}" FontSize="12" Foreground="#C5D0DB" />
+                        </StackPanel>
+                    </Border>
+                    <Button Style="{StaticResource IconButton}" Content="&#xE838;" ToolTip="Open the game folder" Command="{Binding OpenGameFolder}" Margin="8,0,0,0" />
+                    <Button Style="{StaticResource IconButton}" Content="&#xE72C;" ToolTip="Check again" Command="{Binding Refresh}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Plugins -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="24,4,24,8">
+            <StackPanel>
+                <TextBlock Text="PLUGINS" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Faint}" Margin="4,4,0,10" />
+                <ItemsControl ItemsSource="{Binding Plugins}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type local:PluginVm}">
+                            <Border x:Name="Card" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="12" Padding="18,16" Margin="0,0,0,12">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border x:Name="IconTile" Width="42" Height="42" CornerRadius="10" Background="{StaticResource AccentDim}" VerticalAlignment="Top" Margin="0,0,14,0">
+                                        <TextBlock x:Name="IconGlyph" Text="{Binding Glyph}" FontFamily="{StaticResource Icons}" FontSize="19" Foreground="{StaticResource Accent}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Name}" FontSize="15.5" FontWeight="SemiBold" />
+                                            <Border CornerRadius="4" Background="{StaticResource SurfaceHi}" Padding="6,1" Margin="8,1,0,0" VerticalAlignment="Center"
+                                                    Visibility="{Binding Version, Converter={StaticResource NullVis}}">
+                                                <TextBlock Text="{Binding Version}" FontSize="10.5" Foreground="{StaticResource Muted}" />
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Description}" Foreground="{StaticResource Muted}" FontSize="12.5" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                        <ItemsControl ItemsSource="{Binding Notes}" ItemTemplate="{StaticResource NoteTemplate}" Margin="0,10,0,0" />
+
+                                        <Border CornerRadius="8" Background="#0C1620" BorderBrush="#163044" BorderThickness="1" Padding="10,6" Margin="0,10,0,0"
+                                                Visibility="{Binding Live, Converter={StaticResource NullVis}}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <Border CornerRadius="4" Background="{Binding Live.Level, Converter={StaticResource LevelBrush}}" Padding="6,1" Margin="0,0,10,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="LIVE" FontSize="10" FontWeight="Bold" Foreground="{StaticResource OnAccent}" />
+                                                </Border>
+                                                <TextBlock Grid.Column="1" Text="{Binding Live.Text}" TextWrapping="Wrap" FontSize="12.5" VerticalAlignment="Center" />
+                                            </Grid>
+                                        </Border>
+
+                                        <ItemsControl ItemsSource="{Binding Actions}" Margin="0,12,0,0" Visibility="{Binding Actions.Count, Converter={StaticResource CountVis}}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="{x:Type local:ActionVm}">
+                                                    <Button x:Name="Btn" Content="{Binding Label}" Command="{Binding Run}" Style="{StaticResource Ghost}" Margin="0,0,8,0" />
+                                                    <DataTemplate.Triggers>
+                                                        <DataTrigger Binding="{Binding Primary}" Value="True">
+                                                            <Setter TargetName="Btn" Property="Style" Value="{StaticResource Soft}" />
+                                                        </DataTrigger>
+                                                    </DataTemplate.Triggers>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                    <ToggleButton Grid.Column="2" Style="{StaticResource Switch}" IsChecked="{Binding IsOn, Mode=TwoWay}" IsEnabled="{Binding Loadable}"
+                                                  VerticalAlignment="Top" Margin="14,2,0,0" ToolTip="Load this plugin when the game starts from here" />
+                                </Grid>
+                            </Border>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsOn}" Value="True">
+                                    <Setter TargetName="Card" Property="BorderBrush" Value="#1E4460" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsOn}" Value="False">
+                                    <Setter TargetName="IconTile" Property="Background" Value="{StaticResource SurfaceHi}" />
+                                    <Setter TargetName="IconGlyph" Property="Foreground" Value="{StaticResource Muted}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- Activity log -->
+                <Border CornerRadius="10" Background="#0D1218" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="12,8" Margin="0,2,0,6"
+                        Visibility="{Binding Log.Count, Converter={StaticResource CountVis}}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid>
+                            <TextBlock Text="ACTIVITY" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource Faint}" VerticalAlignment="Center" />
+                            <Button Style="{StaticResource IconButton}" Content="&#xE894;" FontSize="10" Padding="4" ToolTip="Clear" Command="{Binding ClearLog}" HorizontalAlignment="Right" />
+                        </Grid>
+                        <ScrollViewer x:Name="LogScroll" Grid.Row="1" MaxHeight="130" VerticalScrollBarVisibility="Auto" Margin="0,4,0,0">
+                            <ItemsControl ItemsSource="{Binding Log}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding}" FontFamily="{StaticResource Mono}" FontSize="11" Foreground="#9AA8B6" TextWrapping="Wrap" Margin="0,1" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Launch bar -->
+        <Border Grid.Row="2" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="28,18,24,20">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                    <TextBlock Text="{Binding LaunchDetail}" FontSize="14.5" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding CommandLine}" FontFamily="{StaticResource Mono}" FontSize="10.5" Foreground="{StaticResource Faint}" Margin="0,4,0,0"
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding CommandLine}" />
+                    <ItemsControl ItemsSource="{Binding LaunchNotes}" ItemTemplate="{StaticResource NoteTemplate}" Margin="0,6,0,0" />
+                </StackPanel>
+                <Button Grid.Column="1" Style="{StaticResource LaunchButton}" Command="{Binding Launch}" Height="52" MinWidth="176" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE768;" FontFamily="{StaticResource Icons}" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <TextBlock Text="{Binding LaunchLabel}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

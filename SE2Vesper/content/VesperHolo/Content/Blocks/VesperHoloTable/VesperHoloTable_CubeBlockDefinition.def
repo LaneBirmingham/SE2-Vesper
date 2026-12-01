@@ -1,0 +1,20 @@
+{
+  "$Bundles": {
+    "Game2": "2.0.1.2218",
+    "System.Runtime": "1.0.0.0",
+    "VRage": "2.0.1.2218"
+  },
+  "$Type": "Game2:Keen.Game2.Simulation.WorldObjects.CubeBlocks.CubeBlockDefinitionObjectBuilder",
+  "$Value": {
+    "Guid": "c20781dd-db8f-4a62-b51c-26f8b4dfe85e",
+    "UIData": {
+      "Name": "Vesper Holo Table",
+      "Icon": "{G}2cc69e9e-1312-42a8-893c-a7a1bf5e6b9a"
+    },
+    "PlacerDefinition": "483b3733-5565-4458-a3d3-0aa1ac735168",
+    "Density": "3dca2cf9-e9b5-4df4-99ed-f7d12f2fce7b",
+    "Recipe": "07e12ef7-3877-4d53-bdf7-2104fac85185",
+    "BlockKind": "cfc6407d-fd63-4bb0-ac43-0808d3de2bac",
+    "PCU": 5
+  }
+}

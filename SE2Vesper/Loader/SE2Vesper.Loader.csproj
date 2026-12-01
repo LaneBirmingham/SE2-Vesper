@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    SE2Vesper.Loader.dll: what the game loads (-plugins:...\SE2Vesper.Loader.dll). The game's PluginHost calls
+    GetTypes() and the plugin constructor outside any try/catch, so an exception there stops the game from starting.
+    This assembly references nothing but VRage.Core's IPlugin/PluginHost and loads SE2Vesper.dll inside a try/catch:
+    a game update that breaks a type Vesper uses turns Vesper off with a log line instead of breaking the game.
+  -->
+  <PropertyGroup>
+    <AssemblyName>SE2Vesper.Loader</AssemblyName>
+    <RootNamespace>SE2Vesper.Loader</RootNamespace>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <PathMap>$(MSBuildProjectDirectory)=/_/$(MSBuildProjectName)</PathMap>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <GameRef Include="VRage.Core" />
+  </ItemGroup>
+  <Import Project="..\Game2Dir.targets" />
+</Project>

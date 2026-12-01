@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Offline tests: the flight controller, planners, missions, holo and HUD logic against a simulated ship (Sim/).
+    They compile the plugin's plain-logic folders directly (no game, no SE2Core): which also proves those folders
+    stay free of game types, the plugin's game boundary.
+  -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>SE2Vesper.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Flight\**\*.cs;..\..\Holo\**\*.cs;..\..\Hud\**\*.cs;..\..\Link\**\*.cs;..\..\Math\**\*.cs;..\..\Missions\**\*.cs;..\..\Planning\**\*.cs;..\..\Ships\**\*.cs;..\..\Names.cs" LinkBase="Plugin" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    SE2 Vesper: the Space Engineers 2 plugin (laid out like the PrototypeEngineers prototypes).
+
+      VesperPlugin.cs   entry (IPlugin): a tiny constructor, then a 1 s pump that installs the features once the
+                        engine is up and starts the link (Game\VesperLink.cs).
+      PluginKeys.cs     rebindable keys (keybinds.json / keys.json next to the DLL).
+      Game\             the ONLY code that touches the game: feature declarations (Game\Hooks.cs), the game's
+                        entities behind IGameApi/IDrone/IWorld, the hologram renderer, the HUD screen.
+      Flight\ Holo\ Hud\ Link\ Math\ Missions\ Planning\ Ships\
+                        plain logic on plain data (no game types): flight controller, planners, missions, the
+                        pipe protocol. Tested offline against a simulated ship (tests\SE2Vesper.Tests).
+      SE2Core\          shared prototype core, vendored from the prototype-engineers skill. Don't edit.
+      Loader\           SE2Vesper.Loader.dll, what the game loads: it loads this assembly inside a try/catch, so a
+                        game update that breaks a type here costs Vesper, never the game's start.
+      content\VesperHolo\  the Vesper Holo Table block (a content project the plugin adds at startup).
+  -->
+  <PropertyGroup>
+    <AssemblyName>SE2Vesper</AssemblyName>
+    <RootNamespace>SE2Vesper</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <!-- Copies NuGet dependencies (0Harmony.dll) into bin so they deploy next to the plugin. -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <!-- Game2.Client defines its own AsyncVoidMethodBuilder; harmless, and a reminder to avoid async void. -->
+    <NoWarn>$(NoWarn);CS1685</NoWarn>
+    <!-- Nothing about this PC goes into the DLL: compiler paths become /_/SE2Vesper/..., and Release builds make no
+         .pdb (it holds full source paths). -->
+    <PathMap>$(MSBuildProjectDirectory)=/_/$(MSBuildProjectName)</PathMap>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+  </PropertyGroup>
+
+  <!-- Shared core and its build rules, including the game-boundary check (game namespaces only in Game\). -->
+  <Import Project="SE2Core\SE2Core.targets" Condition="Exists('SE2Core\SE2Core.targets')" />
+
+  <ItemGroup>
+    <!-- Sub-projects and tools live in this folder too: not part of the plugin. -->
+    <Compile Remove="Loader\**;tests\**;tools\**;content\**" />
+    <None Remove="Loader\**;tests\**;tools\**" />
+    <InternalsVisibleTo Include="SE2Vesper.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Lib.Harmony" Version="2.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <GameRef Include="NoAlloq;SpaceEngineers2;Game2.Game;Game2.Simulation;Game2.Client;VRage.Render;VRage.Core;VRage.Core.Game;VRage.DCS;VRage.Game;VRage.Library;VRage.Physics;VRage.Voxels;VRage.UI;VRage.UI.Shared;VRage.Input;Avalonia.Base;Avalonia.Controls" />
+  </ItemGroup>
+  <Import Project="Game2Dir.targets" />
+</Project>

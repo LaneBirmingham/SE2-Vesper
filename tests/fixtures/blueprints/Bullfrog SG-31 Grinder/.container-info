@@ -1,0 +1,49 @@
+{
+  "$Bundles": {
+    "Game2": "2.3.0.2798",
+    "System.Runtime": "1.0.0.0",
+    "VRage": "2.3.0.2798"
+  },
+  "$Type": "VRage:Keen.VRage.Library.Filesystem.StorageManagers.ContainerInfo`1<Game2:Keen.Game2.Client.GameSystems.Blueprints.BlueprintMetadata>",
+  "$Value": {
+    "Meta": {
+      "UserInfo": {
+        "DisplayName": {
+          "RawText": "Bullfrog SG-31 Grinder"
+        },
+        "Summary": "",
+        "Tags": [
+          "UGCBlueprintTypeTag"
+        ]
+      },
+      "BaseMetadata": {
+        "Id": null,
+        "Title": "Bullfrog SG-31 Grinder",
+        "Description": "",
+        "Visiblity": "Unlisted",
+        "Tags": [
+          "UGCBlueprintTypeTag"
+        ],
+        "IsSubscribed": false,
+        "VotesUp": 0,
+        "VotesDown": 0,
+        "Rating": 0,
+        "IsOwner": false,
+        "NumSubscriptions": 0,
+        "Size": 0,
+        "OwnerName": null,
+        "CreatedAt": "2026-08-17T17:22:03.1249998+10:00",
+        "UpdatedAt": "2026-08-17T17:22:03.1249998+10:00",
+        "WorkshopURL": null,
+        "PreviewFilePath": "",
+        "Dependencies": null
+      },
+      "GameVersion": 2003000,
+      "GameBuildNumber": 2798,
+      "LastEdited": "2026-08-17T17:22:03.1249998+10:00",
+      "BlockCount": 324,
+      "PCU": 6496
+    },
+    "AdditionalData": {}
+  }
+}

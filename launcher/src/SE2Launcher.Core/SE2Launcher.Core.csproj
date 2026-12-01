@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Game discovery, plugin checks, launch planning. No UI, so it is tested on its own. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="SE2Launcher.Tests" />
+  </ItemGroup>
+</Project>

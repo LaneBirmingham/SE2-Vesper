@@ -1,0 +1,19 @@
+{
+  "rename_grids": {"main": "Vesper Hopper"},
+  "renames": [{"select": "type=battery", "name": "Main Battery"},
+              {"select": "type=spotlight", "name": "Headlight {n}"}],
+  "groups": [
+    {"path": "Grasshopper Lights", "rename": "Lights"},
+    {"path": "Lights/Spot", "select": "type=spotlight"},
+    {"path": "Power", "select": "type=battery"}
+  ],
+  "toolbars": [{"controller": "main", "slots": [
+    {"slot": "1.4", "group": "Lights", "action": "Powerable.Enabled"},
+    {"slot": "1.5", "group": "Lights/Spot", "action": "Powerable.Enabled"},
+    {"slot": "1.6", "group": "Power", "action": "ResourceContainer.Mode", "value": "Charge"},
+    {"slot": "1.7", "group": "Power", "action": "ResourceContainer.Mode", "value": "Auto"},
+    {"slot": "1.8", "block": "name=\"Headlight 1\"", "action": "Light.Brightness", "value": "100%"},
+    {"slot": "1.9", "block": "0:160", "action": "Powerable.Enabled", "kind": "toggle"},
+    {"slot": "2.1", "block": "type=cockpit", "action": "Cockpit.SpeedLimitEnabled", "kind": "toggle"}
+  ]}]
+}

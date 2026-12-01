@@ -1,0 +1,47 @@
+<Project>
+  <!--
+    The game's Game2 folder for every project here, and references to the game assemblies listed as @(GameRef)
+    (import this at the END of the project, after its GameRef items). No path is stored in any project: this
+    machine's Steam install is remembered in Game2Dir.local.props (git-ignored); when it is missing or stale,
+    tools\find-game.ps1 finds the game through Steam and rewrites it. Same scheme as the PrototypeEngineers template.
+  -->
+  <Import Project="$(MSBuildThisFileDirectory)Game2Dir.local.props" Condition="'$(Game2Dir)' == '' and Exists('$(MSBuildThisFileDirectory)Game2Dir.local.props')" />
+
+  <PropertyGroup>
+    <Game2Dir Condition="'$(Game2Dir)' != '' and !Exists('$(Game2Dir)\SpaceEngineers2.exe') and Exists('$(Game2Dir)\Game2\SpaceEngineers2.exe')">$(Game2Dir)\Game2</Game2Dir>
+  </PropertyGroup>
+
+  <!-- Game assemblies: referenced in place, never copied (Private=false). -->
+  <ItemGroup>
+    <Reference Include="@(GameRef)">
+      <HintPath>$(Game2Dir)\%(Identity).dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!-- No usable path yet: find the game, remember it for this machine, and re-point the references. -->
+  <Target Name="ResolveGame2Dir" BeforeTargets="ResolveAssemblyReferences" Condition="!Exists('$(Game2Dir)\Game2.Simulation.dll')">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)tools\find-game.ps1&quot; -First"
+          ConsoleToMSBuild="true" IgnoreExitCode="true" StandardOutputImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_FindGameOutput" />
+    </Exec>
+    <PropertyGroup>
+      <_FoundGame2Dir Condition="$(_FindGameOutput.Contains('|'))">$(_FindGameOutput.Split('|')[1])</_FoundGame2Dir>
+    </PropertyGroup>
+    <Error Condition="'$(_FoundGame2Dir)' == '' or !Exists('$(_FoundGame2Dir)\Game2.Simulation.dll')"
+           Text="Space Engineers 2 (Steam) not found: $(_FindGameOutput)" />
+    <PropertyGroup>
+      <Game2Dir>$(_FoundGame2Dir)</Game2Dir>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(MSBuildThisFileDirectory)Game2Dir.local.props" Overwrite="true"
+                      Lines="&lt;Project&gt;&lt;PropertyGroup&gt;&lt;Game2Dir&gt;$(Game2Dir)&lt;/Game2Dir&gt;&lt;/PropertyGroup&gt;&lt;/Project&gt;" />
+    <Message Importance="high" Text="Space Engineers 2 found at $(Game2Dir) (saved to Game2Dir.local.props)" />
+    <ItemGroup>
+      <Reference Remove="@(GameRef)" />
+      <Reference Include="@(GameRef)">
+        <HintPath>$(Game2Dir)\%(Identity).dll</HintPath>
+        <Private>false</Private>
+      </Reference>
+    </ItemGroup>
+  </Target>
+</Project>

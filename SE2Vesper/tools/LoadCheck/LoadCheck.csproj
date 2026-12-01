@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Offline smoke test of the built plugin against the installed game, without starting the game: loads
+    SE2Vesper.Loader.dll the way Keen.VRage.Core.Plugins.PluginHost does (LoadFrom, GetTypes, constructor), then the feature install the plugin's pump runs, which runs the
+    binding self-check (JIT of every binding method against the game's assemblies) and applies the Harmony hook to the
+    real tick method, then talks to the plugin over its named pipe.
+
+      dotnet run -c Release -/-project SE2Vesper/tools/LoadCheck -/- <plugin output dir> <Game2 dir> [hold seconds]
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>VesperLink.LoadCheck</AssemblyName>
+  </PropertyGroup>
+</Project>

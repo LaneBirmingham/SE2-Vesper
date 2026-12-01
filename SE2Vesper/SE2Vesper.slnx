@@ -1,0 +1,10 @@
+<Solution>
+  <Project Path="SE2Vesper.csproj" />
+  <Project Path="Loader/SE2Vesper.Loader.csproj" />
+  <Folder Name="/tests/">
+    <Project Path="tests/SE2Vesper.Tests/SE2Vesper.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/LoadCheck/LoadCheck.csproj" />
+  </Folder>
+</Solution>

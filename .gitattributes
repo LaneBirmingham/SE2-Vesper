@@ -1,0 +1,9 @@
+# Normalise text to LF in the repository; Windows checkouts get the platform default.
+* text=auto
+*.cmd text eol=crlf
+*.bat text eol=crlf
+# Game files: byte-exact (the codec round-trips them)
+*.vrb binary
+*.typetable binary
+*.png binary
+*.dll binary

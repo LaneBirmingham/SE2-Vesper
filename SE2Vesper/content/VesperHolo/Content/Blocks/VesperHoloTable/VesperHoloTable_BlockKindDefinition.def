@@ -1,0 +1,20 @@
+{
+  "$Bundles": {
+    "Game2": "2.0.1.1811",
+    "System.Runtime": "1.0.0.0",
+    "VRage": "2.0.1.1811"
+  },
+  "$Type": "Game2:Keen.Game2.Simulation.StreamedUI.Categories.BlockKindDefinitionObjectBuilder",
+  "$Value": {
+    "Guid": "cfc6407d-fd63-4bb0-ac43-0808d3de2bac",
+    "Name": "Vesper Holo Table",
+    "Description": "Vesper Holo Table",
+    "OrderingPriority": 1,
+    "BlockGroups": [
+      {
+        "Key": "59af1d86-77de-4d8b-bbd3-1d8ed1876b4a",
+        "Value": "697037e5-dc57-4d54-a85a-f469ffe8c36f"
+      }
+    ]
+  }
+}

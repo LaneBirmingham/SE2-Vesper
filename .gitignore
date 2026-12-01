@@ -1,0 +1,32 @@
+# Python / uv
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+dist/
+build/
+*.egg-info/
+
+# .NET build output (extractor tool, Vesper Link plugin)
+tools/**/bin/
+tools/**/obj/
+SE2Vesper/**/bin/
+SE2Vesper/**/obj/
+SE2Vesper/**/TestResults/
+
+# local scratch
+*.log
+
+# SE2 Launcher build output
+launcher/**/bin/
+launcher/**/obj/
+launcher/**/TestResults/
+launcher/dist/
+
+# plugin: this machine's game folder (found through Steam)
+SE2Vesper/Game2Dir.local.props
+
+
+# secrets and local settings
+.env
+.claude/settings.local.json
