@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Microphone, speech to text and her voice (sherpa-onnx, NAudio), model downloads. Implements Vesper.Companion.Speech. -->
+  <PropertyGroup>
+    <RootNamespace>Vesper.Voice</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Vesper.Companion\Vesper.Companion.csproj" />
+    <InternalsVisibleTo Include="Vesper.Voice.Tests" />
+  </ItemGroup>
+</Project>

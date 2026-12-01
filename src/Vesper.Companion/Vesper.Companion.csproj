@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Vesper herself, plain logic: settings, chat backends, jobs, the turn loop, keys, the settings page. No game types, no native dependencies. -->
+  <PropertyGroup>
+    <RootNamespace>Vesper.Companion</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Vesper.Companion.Tests" />
+  </ItemGroup>
+</Project>

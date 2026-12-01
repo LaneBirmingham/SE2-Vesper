@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- vesper.exe: the command line for coding agents and her background jobs (framework-dependent .NET 9). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>vesper</AssemblyName>
+    <RootNamespace>Vesper.Cli</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Vesper.Core\Vesper.Core.csproj" />
+    <ProjectReference Include="..\Vesper.Companion\Vesper.Companion.csproj" />
+    <ProjectReference Include="..\Vesper.Voice\Vesper.Voice.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Vesper.Core/Vesper.Core.csproj" />
+    <Project Path="src/Vesper.Cli/Vesper.Cli.csproj" />
+    <Project Path="src/Vesper.Companion/Vesper.Companion.csproj" />
+    <Project Path="src/Vesper.Voice/Vesper.Voice.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Vesper.Core.Tests/Vesper.Core.Tests.csproj" />
+    <Project Path="tests/Vesper.Companion.Tests/Vesper.Companion.Tests.csproj" />
+    <Project Path="tests/Vesper.Voice.Tests/Vesper.Voice.Tests.csproj" />
+  </Folder>
+</Solution>

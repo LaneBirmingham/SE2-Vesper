@@ -30,3 +30,10 @@ SE2Vesper/Game2Dir.local.props
 # secrets and local settings
 .env
 .claude/settings.local.json
+
+# C# Vesper build output
+src/**/bin/
+src/**/obj/
+tests/**/bin/
+tests/**/obj/
+tests/**/TestResults/

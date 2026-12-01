@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Blueprint and world files (VR3B codec, type model, blueprint, world, spec, catalog) and the Vesper Link pipe client. -->
+  <PropertyGroup>
+    <RootNamespace>Vesper.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Vesper.Core.Tests" />
+  </ItemGroup>
+</Project>
