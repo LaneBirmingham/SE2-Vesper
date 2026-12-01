@@ -6,6 +6,9 @@ the drone plans on them, and hands bigger jobs to a coding agent in the backgrou
 plugin, laid out like Keen's [PrototypeEngineers](https://github.com/KeenSoftwareHouse/Se2PrototypeHubandSkill)
 prototypes (#SE2Prototypes).
 
+**[Watch the 45 s showcase](https://github.com/LaneBirmingham/SE2-Vesper/releases/download/v0.2.1/SE2Vesper_showcase_1080p.mp4)**
+(1080p): ask her what's out there, have her plan a run to the nearest asteroid, say go, and watch it fly.
+
 ## Try it
 
 Download `SE2Vesper_v<version>.zip` from [Releases](https://github.com/LaneBirmingham/SE2-Vesper/releases), unzip
