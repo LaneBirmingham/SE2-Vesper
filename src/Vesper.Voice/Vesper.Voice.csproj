@@ -1,10 +1,52 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Microphone, speech to text and her voice (sherpa-onnx, NAudio), model downloads. Implements Vesper.Companion.Speech. -->
+  <!--
+    Microphone, speech to text and her voice (sherpa-onnx, NAudio), model downloads. Implements Vesper.Companion.Speech.
+
+    Native code: sherpa-onnx-c-api.dll and onnxruntime.dll (below). Inside the game this assembly is loaded from the
+    plugin's folder, so Native.cs loads them from next to this assembly instead of the game's folder (and never
+    C:\Windows\System32\onnxruntime.dll, an older copy Windows ships).
+  -->
   <PropertyGroup>
     <RootNamespace>Vesper.Voice</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The repo has no nuget.config yet and this machine's user config lists no source. -->
+    <RestoreAdditionalProjectSources>https://api.nuget.org/v3/index.json</RestoreAdditionalProjectSources>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Vesper.Companion\Vesper.Companion.csproj" />
     <InternalsVisibleTo Include="Vesper.Voice.Tests" />
+    <InternalsVisibleTo Include="Vesper.Voice.Smoke" />
+  </ItemGroup>
+  <!--
+    sherpa-onnx 2.0.3: Apache-2.0 only (2.0.0 removed espeak-ng, which is GPL), and its C API returns NULL instead of
+    throwing a C++ exception through the game's stack when a model fails to load.
+
+    Wired by hand instead of through its NuGet meta package, which drags in natives for nine platforms and an
+    onnxruntime 1.28.2 that runs the Kokoro int8 model about 5x slower than 1.32 (3.1 s instead of 0.66 s for a
+    2.7 s sentence; Python's onnxruntime 1.28 is just as slow, so it is onnxruntime's int8 kernels, not sherpa).
+    onnxruntime keeps its C API backward compatible, so sherpa's C API runs on the newer one.
+    The build output gets the release layout: sherpa-onnx.dll, sherpa-onnx-c-api.dll and onnxruntime.dll flat
+    next to Vesper.Voice.dll (Native.cs loads them from there). Windows x64 only, like the game.
+  -->
+  <PropertyGroup>
+    <SherpaVersion>2.0.3</SherpaVersion>
+    <OnnxRuntimeVersion>1.32.0</OnnxRuntimeVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageDownload Include="org.k2fsa.sherpa.onnx" Version="[$(SherpaVersion)]" />
+    <PackageDownload Include="org.k2fsa.sherpa.onnx.runtime.win-x64" Version="[$(SherpaVersion)]" />
+    <PackageDownload Include="Microsoft.ML.OnnxRuntime" Version="[$(OnnxRuntimeVersion)]" />
+    <Reference Include="sherpa-onnx">
+      <HintPath>$(NuGetPackageRoot)org.k2fsa.sherpa.onnx/$(SherpaVersion)/lib/net8.0/sherpa-onnx.dll</HintPath>
+    </Reference>
+    <None Include="$(NuGetPackageRoot)org.k2fsa.sherpa.onnx.runtime.win-x64/$(SherpaVersion)/runtimes/win-x64/native/sherpa-onnx-c-api.dll"
+          Link="sherpa-onnx-c-api.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(NuGetPackageRoot)microsoft.ml.onnxruntime/$(OnnxRuntimeVersion)/runtimes/win-x64/native/onnxruntime.dll"
+          Link="onnxruntime.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- 3.x targets plain net9.0 (source-generated COM), so the net9.0 plugin can reference it. -->
+    <PackageReference Include="NAudio.Wasapi" Version="3.3.0" />
+    <PackageReference Include="NAudio.Core" Version="3.3.0" />
   </ItemGroup>
 </Project>

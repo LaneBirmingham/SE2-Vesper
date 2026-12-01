@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Stands in for the game in the native-library test: a process whose base folder knows nothing of Vesper.Voice,
+    loading it with Assembly.LoadFrom from another folder, as the plugin's loader does. No project references on
+    purpose.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Remove="Microsoft.NET.Test.Sdk;xunit;xunit.runner.visualstudio" />
+    <Using Remove="Xunit" />
+  </ItemGroup>
+</Project>

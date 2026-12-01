@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Console checks for Vesper.Voice against the real models and devices, never the speakers or the microphone:
+    devices, download, phonemes, say (to a wav file), transcribe, bench, manifest. See Program.cs.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RestoreAdditionalProjectSources>https://api.nuget.org/v3/index.json</RestoreAdditionalProjectSources>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- tests\Directory.Build.props gives every project here xunit; a console tool needs none of it. -->
+    <PackageReference Remove="Microsoft.NET.Test.Sdk;xunit;xunit.runner.visualstudio" />
+    <Using Remove="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Vesper.Voice\Vesper.Voice.csproj" />
+  </ItemGroup>
+</Project>
