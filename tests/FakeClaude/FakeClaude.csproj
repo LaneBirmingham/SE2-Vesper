@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    A stand-in for Claude Code (`claude -p` with stream-json), enough of it for the companion's tests: her chat
+    session (ClaudeBrain, calling her tools through the MCP server in its config) and background jobs. Replaces the
+    Python tests' fixtures/fake_claude.py, so the tests need no Python.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>false</IsTestProject>
+    <GenerateProgramFile>false</GenerateProgramFile>
+    <RootNamespace>FakeClaude</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Remove="Microsoft.NET.Test.Sdk" />
+    <PackageReference Remove="xunit" />
+    <PackageReference Remove="xunit.runner.visualstudio" />
+    <Using Remove="Xunit" />
+  </ItemGroup>
+</Project>

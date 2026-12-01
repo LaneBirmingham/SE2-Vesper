@@ -9,5 +9,6 @@
     <Project Path="tests/Vesper.Core.Tests/Vesper.Core.Tests.csproj" />
     <Project Path="tests/Vesper.Companion.Tests/Vesper.Companion.Tests.csproj" />
     <Project Path="tests/Vesper.Voice.Tests/Vesper.Voice.Tests.csproj" />
+    <Project Path="tests/FakeClaude/FakeClaude.csproj" />
   </Folder>
 </Solution>
