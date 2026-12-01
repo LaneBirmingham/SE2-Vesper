@@ -560,12 +560,15 @@ class Companion:
             self.loop.call_soon_threadsafe(self.inputs.put_nowait, ("key", (name, down)))
 
     def _stdin(self) -> None:
-        for line in sys.stdin:
-            line = line.strip()
-            if line and self.loop:  # like the chat line: /volume 80 and friends work here too
-                self.loop.call_soon_threadsafe(self.inputs.put_nowait, ("typed", ("submit", line)))
-        if self.loop:
-            self.loop.call_soon_threadsafe(self.inputs.put_nowait, ("eof", None))
+        """Typed lines from the terminal. The end of stdin does not quit (Ctrl+C does): a start with no console (hidden,
+        from the launcher or a script) has an empty stdin, and Windows reports NUL as a terminal."""
+        try:
+            for line in sys.stdin or ():
+                line = line.strip()
+                if line and self.loop:  # like the chat line: /volume 80 and friends work here too
+                    self.loop.call_soon_threadsafe(self.inputs.put_nowait, ("typed", ("submit", line)))
+        except (OSError, ValueError):
+            pass
 
     def skip(self) -> None:
         """Stops her voice now and for the rest of the reply she is still writing (the text keeps coming)."""

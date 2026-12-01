@@ -604,8 +604,15 @@ public static class HoloComposer
     }
 
     /// <summary>Asteroids are named by a GUID in the game: show "ASTEROID" for those.</summary>
-    public static string BodyName(string name) =>
-        Guid.TryParse(name, out _) || string.IsNullOrWhiteSpace(name) ? "ASTEROID" : name.ToUpperInvariant();
+    /// <summary>A rock's label: its own name when someone gave it one, else "ASTEROID". The game names generated
+    /// rocks after what made them (a GUID, "ProceduralAsteroidPrefabGenerator_ServerComposition"...).</summary>
+    public static string BodyName(string name) => IsMachineName(name) ? "ASTEROID" : name.ToUpperInvariant();
+
+    private static bool IsMachineName(string name) =>
+        string.IsNullOrWhiteSpace(name) || Guid.TryParse(name, out _)
+        || name.Contains("Procedural", StringComparison.OrdinalIgnoreCase)
+        || name.EndsWith("Composition", StringComparison.OrdinalIgnoreCase)
+        || (!name.Contains(' ') && name.Contains('_'));
 
     private static string Clip(string s, int n) => s.Length <= n ? s : s[..(n - 3)] + "...";
 

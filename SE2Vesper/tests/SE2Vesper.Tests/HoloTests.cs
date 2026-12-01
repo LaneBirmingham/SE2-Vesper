@@ -10,6 +10,14 @@ namespace SE2Vesper.Tests;
 
 public class HoloTests
 {
+    [Theory]
+    [InlineData("ProceduralAsteroidPrefabGenerator_ServerComposition", "ASTEROID")]
+    [InlineData("3f2b8c1e-9a4d-4b7e-8f00-1a2b3c4d5e6f", "ASTEROID")]
+    [InlineData("", "ASTEROID")]
+    [InlineData("Big Iron", "BIG IRON")]
+    public void Rocks_with_machine_names_are_labelled_asteroid(string name, string label) =>
+        Assert.Equal(label, HoloComposer.BodyName(name));
+
     private sealed class RecordingSink : IHoloSink
     {
         public readonly List<(V3 A, V3 B, HoloColor C, float W)> Lines = [];

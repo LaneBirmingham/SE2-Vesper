@@ -57,11 +57,13 @@ class PipeTransport:
                     "Vesper Link is not running: start the game with the plugin enabled "
                     "(`vesper link status` explains what is missing)") from None
             except OSError as e:
-                # ERROR_PIPE_BUSY (231): every server instance is serving someone; wait a little
-                if getattr(e, "winerror", None) == 231 and time.monotonic() < deadline:
+                # Every server instance is serving someone (ERROR_PIPE_BUSY, 231): wait a little. Python's open() goes
+                # through the C runtime, which reports that as EINVAL with no winerror, so any refusal but "no such
+                # pipe" is retried until the deadline.
+                if time.monotonic() < deadline:
                     time.sleep(0.05)
                     continue
-                raise NotConnected(f"cannot open the Vesper Link pipe: {e}") from None
+                raise NotConnected(f"cannot open the Vesper Link pipe (busy or refused): {e}") from None
         self._buf = b""
 
     def request(self, line: str, timeout: float) -> str:
