@@ -6,4 +6,9 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Vesper.Core.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The schema library the Python package ships too (linked, not copied, while both exist). -->
+    <EmbeddedResource Include="..\se2_vesper\data\schema_library.typetable" Link="Data\schema_library.typetable"
+                      LogicalName="Vesper.Core.schema_library.typetable" />
+  </ItemGroup>
 </Project>

@@ -2,4 +2,12 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Vesper.Core\Vesper.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The Python tests' fixtures, linked (not copied) while both implementations live here. -->
+    <None Include="..\fixtures\blueprints\**\*" Link="fixtures\blueprints\%(RecursiveDir)%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" />
+    <!-- Reference values from CPython (float repr, json.dumps, xxh64). -->
+    <None Include="Data\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Differential\*.py" />
+  </ItemGroup>
 </Project>
