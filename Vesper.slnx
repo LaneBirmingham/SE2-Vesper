@@ -10,5 +10,7 @@
     <Project Path="tests/Vesper.Companion.Tests/Vesper.Companion.Tests.csproj" />
     <Project Path="tests/Vesper.Voice.Tests/Vesper.Voice.Tests.csproj" />
     <Project Path="tests/FakeClaude/FakeClaude.csproj" />
+    <Project Path="tests/Vesper.Voice.Smoke/Vesper.Voice.Smoke.csproj" />
+    <Project Path="tests/Vesper.Voice.LoadHost/Vesper.Voice.LoadHost.csproj" />
   </Folder>
 </Solution>
