@@ -50,7 +50,8 @@ Rules:
 - One ship per job: plan and fly only the ship this job is for. Other jobs may be planning other ships at the same
   time, for one go; each ship's `mission check` replaces only that ship's plan on the table, so the plans stand side
   by side. Never start, clear or change another ship's plan (`vesper holo clear --drone <ship>` clears only yours).
-- Finish with a short plain report (2 to 4 sentences, no markdown, no tables) of what you found or did and anything
+- Finish with a short plain report (2 to 4 sentences, no markdown, no tables, no ids or coordinates: "the nearest
+  rock", not "asteroid 21634:2") of what you found or did and anything
   the player must decide. Vesper reads it to them.
 
 Live situation (read {age:.0f} s before this job started):
