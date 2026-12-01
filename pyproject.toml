@@ -1,6 +1,6 @@
 [project]
 name = "se2-vesper"
-version = "0.2.0"
+version = "0.2.1"
 description = "Vesper, a ship AI companion for Space Engineers 2: set up blueprint groups, toolbars and names from your coding agent"
 readme = "README.md"
 license = "MIT"

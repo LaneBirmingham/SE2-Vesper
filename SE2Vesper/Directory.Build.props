@@ -15,7 +15,7 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <!-- One version for the whole system: package.ps1 passes pyproject.toml's version. -->
-    <Version Condition="'$(Version)' == ''">0.2.0</Version>
+    <Version Condition="'$(Version)' == ''">0.2.1</Version>
     <Authors>Lane Birmingham</Authors>
     <Product>SE2 Vesper</Product>
     <Game2Dir Condition="'$(Game2Dir)' == '' and '$(SE2_INSTALL_DIR)' != ''">$(SE2_INSTALL_DIR)\Game2</Game2Dir>
