@@ -25,6 +25,30 @@ public interface IBrain
 /// <summary>Neither chat backend can run: the message says what to do about it.</summary>
 public sealed class BrainUnavailableException(string message) : Exception(message);
 
+/// <summary>Stands in while she cannot talk (no Claude Code, no endpoint key) in a host that keeps her up anyway
+/// (<see cref="CompanionOptions.KeepRunningWithoutBrain"/>): the HUD, the models and the settings page work, and
+/// every line gets the same answer, how to set her up.</summary>
+public sealed class UnavailableBrain(string why) : IBrain
+{
+    public const string Answer = "I can't talk yet: I need Claude Code or a chat endpoint. Type /settings to set me up.";
+
+    /// <summary>What is missing (<see cref="BrainUnavailableException"/>'s message).</summary>
+    public string Why { get; } = why;
+
+    public string Label => "nobody yet (not set up)";
+
+    public Task StartAsync(CancellationToken ct = default) => Task.CompletedTask;
+
+    public Task<string> TurnAsync(string text, Action<string> onText, Action<string, JsonObject> onTool,
+        CancellationToken ct = default)
+    {
+        onText(Answer);
+        return Task.FromResult(Answer);
+    }
+
+    public Task CloseAsync() => Task.CompletedTask;
+}
+
 /// <summary>The chat failed in a way the player should hear about (Python: RuntimeError).</summary>
 public class BrainException(string message) : Exception(message);
 

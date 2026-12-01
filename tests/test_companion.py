@@ -400,6 +400,29 @@ def test_instance_pid_file(tmp_path, monkeypatch):
         pass
 
 
+def test_settings_page_of_the_in_game_companion(tmp_path, monkeypatch):
+    import argparse
+    import os
+
+    from se2_vesper.companion import commands, instance
+
+    monkeypatch.setenv("SE2_VESPER_HOME", str(tmp_path))
+    assert instance.settings_page() is None
+    page = tmp_path / "settings_page.json"
+    url = "http://127.0.0.1:41987/abc/"
+    page.write_text(json.dumps({"url": url, "pid": os.getpid(), "started": 1}))
+    assert instance.settings_page() == url
+    opened = []
+    monkeypatch.setattr("webbrowser.open", opened.append)
+    commands.cmd_window(argparse.Namespace(shortcut=False), None)
+    assert opened == [url]  # the window opens her page instead of its own
+    # the game closed without removing it, or something else wrote it: ignored
+    page.write_text(json.dumps({"url": url, "pid": 2 ** 31 - 2}))
+    assert instance.settings_page() is None
+    page.write_text(json.dumps({"url": "http://example.com/", "pid": os.getpid()}))
+    assert instance.settings_page() is None
+
+
 def test_jobs_pin_model_and_effort(tmp_path, monkeypatch):
     from se2_vesper.companion.config import Config
     from se2_vesper.companion.jobs import Job, JobManager

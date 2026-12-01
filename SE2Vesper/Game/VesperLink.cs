@@ -1,14 +1,16 @@
 using System.Reflection;
 using HarmonyLib;
 using SE2Core;
+using SE2Vesper.Hosting;
 using SE2Vesper.Link;
 
 namespace SE2Vesper.Game;
 
 /// <summary>
-/// The running link: the pipe server the vesper CLI and the companion talk to, the link host (missions, holo tables,
-/// HUD state) and the game binding. Started by the plugin's pump once the features are installed; ticked by the
-/// "Vesper Link" feature's postfix on the in-process server's world tick (<see cref="Hooks"/>).
+/// The running link: the pipe server the vesper CLI talks to, the link host (missions, holo tables, HUD state), the
+/// game binding, and Vesper herself (the companion, in process: <see cref="GameCompanion"/>). Started by the plugin's
+/// pump once the features are installed; ticked by the "Vesper Link" feature's postfix on the in-process server's
+/// world tick (<see cref="Hooks"/>).
 /// </summary>
 internal sealed class VesperLink : IDisposable
 {
@@ -19,6 +21,8 @@ internal sealed class VesperLink : IDisposable
     public const string TickMethod = "TickServerInternal";
     /// <summary>Consecutive failing ticks before the link turns itself off.</summary>
     private const int MaxConsecutiveFailures = 20;
+    /// <summary>How long the plugin's Dispose waits for her to stop (the game is closing).</summary>
+    private static readonly TimeSpan CompanionStopWait = TimeSpan.FromSeconds(5);
 
     internal static VesperLink? Instance;
     /// <summary>Binding diagnostics (filled while the features are checked), reported by <c>link.status</c>.</summary>
@@ -28,6 +32,9 @@ internal sealed class VesperLink : IDisposable
     private readonly LinkHost _host;
     private readonly PipeServer _pipe;
     private readonly GameApi _game;
+    // GameCompanion and InProcessLink, held loosely typed so this class loads even without her DLLs
+    private object? _companion;
+    private IDisposable? _companionLink;
     private int _failures;
     private bool _broken;
 
@@ -68,6 +75,15 @@ internal sealed class VesperLink : IDisposable
             link._log.Info($"listening on \\\\.\\pipe\\{Protocol.PipeName}");
             foreach (var (k, v) in link._game.Diagnostics)
                 link._log.Info($"binding {k}: {v}");
+            try
+            {
+                link.StartCompanion(version);
+            }
+            catch (Exception e)
+            {
+                // her DLLs missing or broken: the link stays up without her
+                link._log.Error($"the companion is off this session: {e.GetType().Name}: {e.Message}");
+            }
         }
         catch (Exception e)
         {
@@ -126,6 +142,26 @@ internal sealed class VesperLink : IDisposable
         }
     }
 
+    /// <summary>Vesper herself, in process. Returns at once: she comes up on the thread pool. Its own method, so a
+    /// missing DLL of hers fails this call and not the link's start.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private void StartCompanion(string version)
+    {
+        var link = new InProcessLink(_host.Handle, _log.Error);
+        _companionLink = link;
+        _companion = GameCompanion.Start(new GameCompanion.Options
+        {
+            Link = link,
+            PluginDir = Path.GetDirectoryName(typeof(VesperLink).Assembly.Location) ?? "",
+            RuntimeDir = RuntimeDir.Path,
+            Log = _log.Info,
+            Version = version,
+        });
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private void StopCompanion() => (_companion as GameCompanion)?.Stop(CompanionStopWait);
+
     public static void Stop()
     {
         var e = Instance;
@@ -135,6 +171,19 @@ internal sealed class VesperLink : IDisposable
 
     public void Dispose()
     {
+        // she goes first: her last HUD update still needs the link
+        if (_companion is not null)
+        {
+            try
+            {
+                StopCompanion();
+            }
+            catch (Exception e)
+            {
+                _log.Error($"stopping the companion: {e.Message}");
+            }
+        }
+        _companionLink?.Dispose();
         _pipe.Dispose();
         _host.Dispose();
         _log.Info("Vesper Link stopped");

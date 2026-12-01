@@ -39,6 +39,10 @@ public sealed record CompanionPaths(string DataDir)
 
     /// <summary>last_utterance.wav: the last push-to-talk recording (to check the microphone with).</summary>
     public string LastUtterance => Path.Combine(DataDir, "last_utterance.wav");
+
+    /// <summary>settings_page.json: her running settings page (<c>url</c>, <c>pid</c>), for <c>vesper companion
+    /// window</c>; removed when she stops (<see cref="Settings.SettingsPageInfo"/>).</summary>
+    public string SettingsPageFile => Path.Combine(DataDir, "settings_page.json");
 }
 
 /// <summary>Text files as Python's text mode writes them: "\n" becomes the platform's line end.</summary>

@@ -10,6 +10,8 @@ namespace SE2Vesper.Link;
 /// <item><c>disabled</c> kill switch: present at game start, Vesper stays off (read by the loader)</item>
 /// <item><c>autoload</c> testing aid: the next main menu presses Continue (deleted when used)</item>
 /// <item><c>no-holo-block</c> leaves the Vesper Holo Table block out of the game's content</item>
+/// <item><c>no-companion</c> present at game start, Vesper herself (the companion) stays off; the link runs</item>
+/// <item><c>Vesper.url</c> her settings page, while she runs (double-click opens it; removed when she stops)</item>
 /// <item><c>loader.log</c> why Vesper did not load, when it did not</item>
 /// </list>
 /// The vesper CLI finds the same folder (<c>se2_vesper.paths.link_dir</c>).

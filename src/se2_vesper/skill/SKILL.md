@@ -144,7 +144,9 @@ it is installed and connected.
   checks preview on it automatically, and the player can zoom, resize and press GO on the table itself. See the "Holo table" section of the reference.
 - Voice companion: `vesper companion run` puts Vesper in the game (hold F3 to talk or ScrollLock to type, a HUD
   panel with her replies and background jobs; `vesper companion window` for the conversation, typing and her voice
-  volume and speed). Stutter in game: `vesper perf` shows the game's frame pace and what Vesper costs;
+  volume and speed). A plugin with her built in runs her inside the game instead (no `companion run`; `/settings`
+  on her chat line or `Vesper.url` in the plugin's runtime folder opens her settings page: status, conversation, how
+  she talks, voice, keys). Stutter in game: `vesper perf` shows the game's frame pace and what Vesper costs;
   `vesper perf off|on [holo|hud|voice]` switches her parts live to compare (`/off`, `/on` on her chat line). When you run as one of her background jobs (the prompt says "background worker behind
   Vesper"), the player is waiting in game: be quick, end with a short spoken-style report. Docs:
   `docs/companion.md` in the repo.

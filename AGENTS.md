@@ -38,7 +38,9 @@ command reference. Run the CLI from this repo with `uv run vesper <command>`.
   skill, `%USERPROFILE%\prototype-engineers-skill`): `SE2Vesper.csproj` with `VesperPlugin.cs` (entry, a 1 s pump
   that installs the features once the engine is up), `Game/` (the only code touching the game: features and their
   hooks in `Game/Hooks.cs`, the binding, holo renderer, HUD screen), plain-logic folders (`Flight/ Holo/ Hud/ Link/
-  Math/ Missions/ Planning/ Ships/`, no game types: the build's boundary check and the tests enforce it), `SE2Core/`
+  Math/ Missions/ Planning/ Ships/`, no game types: the build's boundary check and the tests enforce it), `Hosting/`
+  (Vesper herself in the plugin: `src/Vesper.Companion` started once the link is up, her settings page, the
+  in-process link; see docs/companion.md "Inside the game"), `SE2Core/`
   (vendored from the skill, never edit; `scripts/update-core.ps1` refreshes it), `PluginKeys.cs` (keybinds.json),
   `Loader/` (`SE2Vesper.Loader.dll`, what the game loads: it loads SE2Vesper.dll in a try/catch so a game update can
   never stop the game's start). Dev loop: `SE2Vesper/run-game.ps1` (build, deploy to `SE2Vesper/bin/Deploy`, launch) or

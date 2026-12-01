@@ -20,6 +20,11 @@ double hold = args.Length > 2 ? double.Parse(args[2], System.Globalization.Cultu
 string runtimeDir = Path.Combine(Path.GetTempPath(), $"vesper-loadcheck-{Environment.ProcessId}");
 Directory.CreateDirectory(runtimeDir);
 Environment.SetEnvironmentVariable("SE2_VESPER_LINK", runtimeDir);
+// Vesper herself stays off here (her switch): she would open the microphone, the keys and a Claude Code session. Her
+// DLLs are checked below without starting her, and nothing of the player's data dir is touched.
+File.WriteAllText(Path.Combine(runtimeDir, "no-companion"), "");
+string companionHome = Path.Combine(runtimeDir, "home");
+Environment.SetEnvironmentVariable("SE2_VESPER_HOME", companionHome);
 int failures = 0;
 void Check(bool ok, string what)
 {
@@ -78,6 +83,32 @@ foreach (string feature in (string[])["Vesper Link (world, missions, pipe)", "Ho
 Check(text.Contains("binding self_check: ok"), "binding self-check (every binding method JIT-compiles against this game build)");
 Check(text.Contains("listening on"), "the link started");
 Check(!text.Contains("failed to start"), "no start failure");
+
+// Vesper herself: her switch keeps her off here, and every DLL she needs resolves from the plugin's folder (the
+// loader's LoadFrom context), the native speech libraries included.
+for (int i = 0; i < 50 && !ReadLog().Contains("the companion stays off"); i++)
+    await Task.Delay(100);
+text = ReadLog();
+Check(text.Contains("the companion stays off: the no-companion switch"), "the companion stays off with its switch");
+Check(!text.Contains("the companion is off this session"), "no companion failure");
+try
+{
+    var deps = (string)vesper.GetType("SE2Vesper.Hosting.GameCompanion", true)!.GetMethod("CheckDependencies", BindingFlags.Public | BindingFlags.Static)!.Invoke(null, null)!;
+    Console.WriteLine("---- companion dependencies ----\n" + deps + "\n--------------------------------");
+    foreach (string name in (string[])["Vesper.Companion", "Vesper.Voice", "NAudio.Core", "NAudio.Wasapi", "System.Numerics.Tensors", "sherpa-onnx"])
+    {
+        var asm = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.GetName().Name == name);
+        string where = asm is null ? "" : Path.GetDirectoryName(asm.Location) ?? "";
+        Check(asm is not null && string.Equals(Path.GetFullPath(where), pluginDir.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase),
+            $"{name} loaded from the plugin's folder ({(asm is null ? "not loaded" : asm.Location)})");
+    }
+    Check(deps.Contains("onnxruntime") && deps.Contains(pluginDir.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase),
+        "the native speech libraries loaded from the plugin's folder");
+}
+catch (Exception e)
+{
+    Check(false, $"the companion's dependencies: {(e as TargetInvocationException)?.InnerException ?? e}");
+}
 
 var tick = Type.GetType("Keen.Game2.InProcessServerWorldTickComponent, SpaceEngineers2")!.GetMethod("TickServerInternal", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)!;
 var info = harmonyAsm.GetType("HarmonyLib.Harmony")!.GetMethod("GetPatchInfo")!.Invoke(null, [tick]);

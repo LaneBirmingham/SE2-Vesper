@@ -190,7 +190,11 @@ public class ConfigTests
               ],
               "max_jobs": 3,
               "job_timeout_s": 1800,
-              "hud_linger_s": 12.0
+              "hud_linger_s": 12.0,
+              "in_game": true,
+              "jobs_workspace": "",
+              "vesper_cli": "",
+              "page_port": 41987
             }
 
             """;

@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Offline tests: the flight controller, planners, missions, holo and HUD logic against a simulated ship (Sim/).
+    Offline tests: the flight controller, planners, missions, holo and HUD logic against a simulated ship (Sim/), and
+    Vesper herself hosted the way the plugin hosts her (fakes for the game, her voice and her chat endpoint).
     They compile the plugin's plain-logic folders directly (no game, no SE2Core): which also proves those folders
     stay free of game types, the plugin's game boundary.
   -->
@@ -15,7 +16,12 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="..\..\Flight\**\*.cs;..\..\Holo\**\*.cs;..\..\Hud\**\*.cs;..\..\Link\**\*.cs;..\..\Math\**\*.cs;..\..\Missions\**\*.cs;..\..\Planning\**\*.cs;..\..\Ships\**\*.cs;..\..\Names.cs" LinkBase="Plugin" />
+    <Compile Include="..\..\Flight\**\*.cs;..\..\Holo\**\*.cs;..\..\Hud\**\*.cs;..\..\Link\**\*.cs;..\..\Math\**\*.cs;..\..\Missions\**\*.cs;..\..\Planning\**\*.cs;..\..\Ships\**\*.cs;..\..\Hosting\**\*.cs;..\..\Names.cs" LinkBase="Plugin" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Hosting\ runs Vesper herself: the companion and her speech parts (only fakes of the speech parts run here). -->
+    <ProjectReference Include="..\..\..\src\Vesper.Companion\Vesper.Companion.csproj" />
+    <ProjectReference Include="..\..\..\src\Vesper.Voice\Vesper.Voice.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

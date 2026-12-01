@@ -49,6 +49,7 @@ uv run vesper companion run              # or the "Vesper" Start menu shortcut; 
   mute box. It is a separate process: it reads `companion.log.jsonl`, appends typed lines to `inbox.jsonl` and saves
   the live settings into `companion.json`; the running companion picks both up within half a second, so the window
   can be opened and closed at any time. Changes take effect at once (volume mid-sentence, speed from the next one).
+  When she runs inside the game it opens her settings page instead (see "Inside the game").
 - The terminal also takes typed lines (and the `/` commands).
 - Performance test: `/off` on the chat line (or `vesper perf off`, or the window's "Vesper on" box) switches all of
   Vesper off live: her voice, HUD updates and keys here (`paused`, the chat key stays so `/on` brings her back; typed
@@ -79,6 +80,47 @@ Two backends, the same persona, tools and HUD (`mode` in the settings, `vesper c
   keep working.
 
 `vesper companion setup` shows which one she uses and what is missing; `--json` for scripts.
+
+## Inside the game (`src/Vesper.Companion`, `SE2Vesper/Hosting/`)
+
+The C# companion runs inside the game plugin: no separate process, no setup script. Once Vesper Link is up, the
+plugin starts her on the thread pool (`GameCompanion.Start` returns at once) and she runs on her own threads; she
+reaches the link in process (`InProcessLink`, the same methods and JSON as the pipe), so the game thread only ever
+answers queued requests on its tick, as it does for the pipe. The plugin's Dispose stops her with a 5 s wait: her
+HUD comes down, her Claude Code session and jobs end (a kill-on-close job object holds them), her page closes. If
+she cannot start (a missing DLL, an error while she comes up), the log says "the companion is off this session:
+<why>" and the link, HUD, holo tables and missions run on. A voice that does not load leaves her text only.
+
+She stays off, with the reason in the plugin log, when:
+
+- `no-companion` is in the runtime folder (`%APPDATA%\SpaceEngineers2\Vesper`) at game start,
+- `"in_game": false` is in `companion.json` (to keep using the separate companion app instead),
+- another companion is running (`companion.pid` names a live process): one Vesper at a time.
+
+With no way to talk yet (no Claude Code, no endpoint key) she still comes up, says so on the HUD and points to
+`/settings`. Model downloads run in the background with their progress on the HUD; she talks text only until her
+voice is there.
+
+Background jobs need a workspace (a folder with AGENTS.md and the se2-vesper skill, where the coding agent runs)
+and the `vesper` command. Defaults: next to the plugin DLLs (the release: `companion\` or the DLLs' own folder),
+else the source checkout the plugin was deployed from (`uv run vesper` there, or the built `vesper.exe`). Set
+`jobs_workspace` and `vesper_cli` (a file or a folder) in `companion.json` or on the settings page to point
+elsewhere. Without them she says jobs are unavailable here and why, and never promises one.
+
+### Settings page
+
+While she runs, her settings page is at `http://127.0.0.1:41987/<token>/` (`page_port`; the next free port if that
+one is taken). `/settings` on the chat line opens it in the browser; the URL is in the plugin log, in
+`settings_page.json` in her data dir (`vesper companion window` opens it from there) and in `Vesper.url` in the
+runtime folder (double-click). It has her status (how she talks, Claude Code, voice and speech models with download
+progress, the game link, jobs), the live conversation with a box to type to her, volume, speed, HUD time, mute and
+on/off (at once), how she talks (Claude Code or an endpoint: base URL, model, the key saved to the Windows
+Credential Manager and never shown again, a test button), voice and microphone, keys, and the jobs paths. Settings
+that only apply after a restart say so, and the Restart button restarts her (not the game).
+
+The token changes every time she starts, so an old link stops working. The page answers only on 127.0.0.1, only
+with the right `Host` header (no DNS rebinding), and changes only come from its own origin as JSON (no other web
+page can post to it). Keep its address to yourself: anyone on this PC with the address can change her settings.
 
 ## Pieces (`src/se2_vesper/companion/`)
 

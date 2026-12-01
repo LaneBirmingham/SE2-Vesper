@@ -4,7 +4,9 @@ using System.Text;
 
 namespace Vesper.Companion.Brains;
 
-internal sealed record HttpRequestData(string Method, string Path, IReadOnlyDictionary<string, string> Headers, byte[] Body)
+/// <param name="Query">The query string with its "?" ("" when none).</param>
+internal sealed record HttpRequestData(string Method, string Path, IReadOnlyDictionary<string, string> Headers, byte[] Body,
+    string Query = "")
 {
     public string? Header(string name) => Headers.TryGetValue(name, out var v) ? v : null;
 }
@@ -25,12 +27,50 @@ internal interface ILocalHttpServer : IAsyncDisposable
 
 internal static class LocalHttp
 {
+    /// <summary>The largest request body taken (her tool calls and the settings page send a few KB).</summary>
+    internal const int MaxBody = 16 * 1024 * 1024;
+
     /// <summary>Serves on 127.0.0.1: HttpListener (http.sys; a loopback address needs no URL reservation, checked
     /// without admin rights), else, when http.sys refuses (its service off, a policy), a minimal HTTP/1.1 server on a
     /// TcpListener, which is all the MCP client needs.</summary>
-    public static ILocalHttpServer Start(HttpHandler handler, bool tryHttpListener = true)
+    /// <param name="port">The port to try first (0: any free one); when it is taken, the next ones
+    /// (<paramref name="tries"/> in all), then any free one.</param>
+    public static ILocalHttpServer Start(HttpHandler handler, bool tryHttpListener = true, int port = 0, int tries = 1)
     {
-        if (tryHttpListener && HttpListener.IsSupported)
+        var useHttpSys = tryHttpListener && HttpListener.IsSupported;
+        if (port > 0)
+        {
+            for (var p = port; p < port + Math.Max(1, tries) && p <= IPEndPoint.MaxPort; p++)
+            {
+                // http.sys takes a prefix even when another program holds the port with a plain socket (requests
+                // then go to that program): take only a port nobody holds
+                if (!PortFree(p)) continue;
+                if (useHttpSys)
+                {
+                    try
+                    {
+                        return new HttpListenerServer(handler, p);
+                    }
+                    catch (HttpListenerException e) when (e.ErrorCode is 32 or 183) // taken meanwhile
+                    {
+                        continue;
+                    }
+                    catch (Exception e) when (e is HttpListenerException or PlatformNotSupportedException)
+                    {
+                        useHttpSys = false; // http.sys refuses: sockets from now on
+                    }
+                }
+                try
+                {
+                    return new TcpServer(handler, p);
+                }
+                catch (SocketException)
+                {
+                    // taken meanwhile
+                }
+            }
+        }
+        if (useHttpSys)
         {
             for (var attempt = 0; attempt < 5; attempt++)
             {
@@ -63,15 +103,38 @@ internal static class LocalHttp
         return port;
     }
 
+    /// <summary>Nobody holds 127.0.0.1:<paramref name="port"/> (checked with an exclusive bind, then let go).</summary>
+    static bool PortFree(int port)
+    {
+        var l = new TcpListener(IPAddress.Loopback, port) { ExclusiveAddressUse = true };
+        try
+        {
+            l.Start();
+            return true;
+        }
+        catch (SocketException)
+        {
+            return false;
+        }
+        finally
+        {
+            l.Stop();
+        }
+    }
+
     internal static string Reason(int status) => status switch
     {
         200 => "OK",
         202 => "Accepted",
         400 => "Bad Request",
+        302 => "Found",
         401 => "Unauthorized",
+        403 => "Forbidden",
         404 => "Not Found",
         405 => "Method Not Allowed",
         413 => "Payload Too Large",
+        415 => "Unsupported Media Type",
+        421 => "Misdirected Request",
         _ => "Internal Server Error",
     };
 
@@ -129,11 +192,19 @@ internal static class LocalHttp
             try
             {
                 using var ms = new MemoryStream();
-                await ctx.Request.InputStream.CopyToAsync(ms, _stop.Token);
+                if (ctx.Request.ContentLength64 <= MaxBody)
+                    await ctx.Request.InputStream.CopyToAsync(ms, _stop.Token);
+                if (ctx.Request.ContentLength64 > MaxBody || ms.Length > MaxBody)
+                {
+                    ctx.Response.StatusCode = 413;
+                    ctx.Response.Close();
+                    return;
+                }
                 var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var k in ctx.Request.Headers.AllKeys)
                     if (k is not null) headers[k] = ctx.Request.Headers[k] ?? "";
-                var req = new HttpRequestData(ctx.Request.HttpMethod, ctx.Request.Url?.AbsolutePath ?? "/", headers, ms.ToArray());
+                var req = new HttpRequestData(ctx.Request.HttpMethod, ctx.Request.Url?.AbsolutePath ?? "/", headers, ms.ToArray(),
+                    ctx.Request.Url?.Query ?? "");
                 var res = await Safe(_handler, req, _stop.Token);
                 var r = ctx.Response;
                 r.StatusCode = res.Status;
@@ -178,16 +249,16 @@ internal static class LocalHttp
     sealed class TcpServer : ILocalHttpServer
     {
         const int MaxHead = 64 * 1024;
-        const int MaxBody = 16 * 1024 * 1024;
-        readonly TcpListener _listener = new(IPAddress.Loopback, 0);
+        readonly TcpListener _listener;
         readonly HttpHandler _handler;
         readonly CancellationTokenSource _stop = new();
         readonly Task _loop;
         readonly List<TcpClient> _clients = [];
 
-        public TcpServer(HttpHandler handler)
+        public TcpServer(HttpHandler handler, int port = 0)
         {
             _handler = handler;
+            _listener = new TcpListener(IPAddress.Loopback, port) { ExclusiveAddressUse = true };
             _listener.Start();
             Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
             _loop = Task.Run(AcceptAsync);
@@ -265,9 +336,14 @@ internal static class LocalHttp
                             body = len > 0 ? await r.BytesAsync(len, ct) : [];
                         }
                         var path = parts[1];
+                        var query = "";
                         var q = path.IndexOf('?');
-                        if (q >= 0) path = path[..q];
-                        var res = await Safe(_handler, new HttpRequestData(parts[0], path, headers, body), ct);
+                        if (q >= 0)
+                        {
+                            query = path[q..];
+                            path = path[..q];
+                        }
+                        var res = await Safe(_handler, new HttpRequestData(parts[0], path, headers, body, query), ct);
                         var close = parts[2] == "HTTP/1.0"
                                     || (headers.TryGetValue("Connection", out var conn) && conn.Equals("close", StringComparison.OrdinalIgnoreCase));
                         var head = new StringBuilder($"HTTP/1.1 {res.Status} {Reason(res.Status)}\r\n");

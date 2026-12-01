@@ -29,6 +29,9 @@ internal sealed class AsyncLoop : SynchronizationContext
     /// <summary>The loop is taking work (started, not yet ended).</summary>
     public bool Running => _running;
 
+    /// <summary>Its thread is still alive (a host checks nothing of hers is left after she stops).</summary>
+    public bool Alive => _thread?.IsAlive ?? false;
+
     public override SynchronizationContext CreateCopy() => this;
 
     public override void Post(SendOrPostCallback d, object? state)

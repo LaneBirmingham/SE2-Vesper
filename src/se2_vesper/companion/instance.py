@@ -47,6 +47,17 @@ def running() -> int | None:
     return pid if pid != os.getpid() and _alive(pid) else None
 
 
+def settings_page() -> str | None:
+    """The settings page of the companion running inside the game plugin (``settings_page.json``, written while her
+    page is up), or None when there is none or the process that served it is gone."""
+    try:
+        info = json.loads((data_dir() / "settings_page.json").read_text(encoding="utf-8"))
+        url, pid = str(info["url"]), int(info["pid"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return url if url.startswith("http://127.0.0.1:") and _alive(pid) else None
+
+
 class AlreadyRunning(RuntimeError):
     pass
 

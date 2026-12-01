@@ -6,4 +6,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Vesper.Companion.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The settings page: one self-contained file, served from memory (Settings\SettingsServer.cs). -->
+    <EmbeddedResource Include="Settings\page.html" LogicalName="Vesper.Companion.Settings.page.html" />
+  </ItemGroup>
 </Project>

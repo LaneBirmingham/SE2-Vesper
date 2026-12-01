@@ -20,6 +20,7 @@ SE2Vesper/
                         the tick postfix), the game's entities behind IGameApi/IDrone/IWorld, HoloRender, VesperHud
   Flight/ Holo/ Hud/ Link/ Math/ Missions/ Planning/ Ships/
                         game independent: math, flight controller, planners, mission spec + runner, link host, pipe
+  Hosting/              Vesper herself in the plugin: GameCompanion (start, switches, stop), InProcessLink
   SE2Core/              vendored from the skill (Log, Feature, Bind, References, Compat...); never edit
   Loader/               SE2Vesper.Loader.dll: what the game loads (see Load path)
   content/VesperHolo/   the Vesper Holo Table block
@@ -47,12 +48,18 @@ off", never "game crashes". Loading `SE2Vesper.dll` directly works too, without 
 
 Runtime folder: `%APPDATA%\SpaceEngineers2\Vesper` (`SE2_VESPER_LINK` overrides), wherever the DLLs are: the
 plugin's log, one per game process (`Vesper_<time>_<pid>.log`, SE2Core's `Log`; the newest 20 are kept),
-`status.json`, `features.json`, `loader.log`, and the switches read at game start (`disabled`, `autoload`,
-`no-holo-block`).
+`status.json`, `features.json`, `loader.log`, `Vesper.url` (her settings page while she runs), and the switches read
+at game start (`disabled`, `autoload`, `no-holo-block`, `no-companion`).
 Threads: the pipe server runs on thread pool threads. Requests that touch the game are queued; a Harmony postfix on
 `Keen.Game2.InProcessServerWorldTickComponent.TickServerInternal` (the in-process server's world tick, single
 player) drains the queue (at most 16 requests or 4 ms per tick), ticks the missions and refreshes `status.json`.
 A circuit breaker disables the hook after repeated exceptions.
+
+Vesper herself (the companion, `src/Vesper.Companion`) runs inside the plugin once the link is up (`Hosting/`,
+see docs/companion.md "Inside the game"). She talks to the link in process (`InProcessLink`: the same methods and JSON
+as the pipe, straight into `LinkHost.Handle`), on her own threads: never the game thread. Her DLLs (Vesper.Companion,
+Vesper.Voice, NAudio, sherpa-onnx and its natives) deploy next to SE2Vesper.dll; anything wrong with them leaves her
+off with "the companion is off this session: <why>" in the log, and the link runs on.
 
 ## Protocol
 

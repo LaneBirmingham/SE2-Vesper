@@ -146,6 +146,13 @@ def cmd_window(args, out) -> None:
     if args.shortcut:
         print(f"shortcut: {make_window_shortcut()}")
         return
+    from .instance import settings_page
+    if (url := settings_page()) is not None:
+        # she runs inside the game: her settings page has the conversation and every setting this window has
+        import webbrowser
+        print(f"Vesper's settings page: {url}")
+        webbrowser.open(url)
+        return
     from .window import run
     run()
 

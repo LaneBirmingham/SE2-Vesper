@@ -10,6 +10,8 @@
       Flight\ Holo\ Hud\ Link\ Math\ Missions\ Planning\ Ships\
                         plain logic on plain data (no game types): flight controller, planners, missions, the
                         pipe protocol. Tested offline against a simulated ship (tests\SE2Vesper.Tests).
+      Hosting\          Vesper herself in the game's process (src\Vesper.Companion, src\Vesper.Voice): her start
+                        and stop, the in-process link she talks through. No game types either.
       SE2Core\          shared prototype core, vendored from the prototype-engineers skill. Don't edit.
       Loader\           SE2Vesper.Loader.dll, what the game loads: it loads this assembly inside a try/catch, so a
                         game update that breaks a type here costs Vesper, never the game's start.
@@ -42,6 +44,17 @@
 
   <ItemGroup>
     <PackageReference Include="Lib.Harmony" Version="2.4.2" />
+  </ItemGroup>
+
+  <!--
+    Vesper herself runs inside the plugin (Hosting\GameCompanion.cs): the companion and her speech parts. Their DLLs
+    (Vesper.Companion, Vesper.Voice, NAudio, System.Numerics.Tensors, sherpa-onnx with its native sherpa-onnx-c-api.dll
+    and onnxruntime.dll) land next to SE2Vesper.dll; the loader's Assembly.LoadFrom resolves them from that folder,
+    and Vesper.Voice loads the natives from there itself.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\src\Vesper.Companion\Vesper.Companion.csproj" />
+    <ProjectReference Include="..\src\Vesper.Voice\Vesper.Voice.csproj" />
   </ItemGroup>
 
   <ItemGroup>

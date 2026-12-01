@@ -53,6 +53,15 @@ public sealed class CompanionOptions
     /// <see cref="AlreadyRunningException"/> when another one runs.</summary>
     public bool ClaimInstance { get; init; }
 
+    /// <summary>Opens her settings page in the browser (the typed /settings); false when there is none. Called off
+    /// her thread.</summary>
+    public Func<bool>? OpenSettings { get; init; }
+
+    /// <summary>When neither chat backend can run, stay up anyway (HUD, models, keys, the settings page) and answer
+    /// every line with how to set her up (<see cref="UnavailableBrain"/>), instead of stopping with
+    /// <see cref="BrainUnavailableException"/>. The game's host does: the player fixes it on the settings page.</summary>
+    public bool KeepRunningWithoutBrain { get; init; }
+
     /// <summary>Tests: a chat backend instead of the one the settings pick.</summary>
     internal IBrain? Brain { get; init; }
 }
@@ -75,7 +84,7 @@ public sealed class Companion : IAsyncDisposable, IDisposable
     readonly CancellationTokenSource _stop = new();
     readonly StreamWriter _log;
     readonly object _logGate = new();
-    readonly Dictionary<string, (ModelStage Stage, string Note)> _progress = [];
+    readonly Dictionary<string, (ModelStage Stage, string Note, ModelProgress Last)> _progress = [];
     IBrain? _brain;
     Task? _main;
     CompanionInstance? _instance;
@@ -168,16 +177,23 @@ public sealed class Companion : IAsyncDisposable, IDisposable
     public Task<JsonObject> ChangeSettingsAsync(JsonObject changes) =>
         _loop.InvokeAsync(() => Task.FromResult(ApplySettings(changes)));
 
+    /// <summary>A system line in her log and on the settings page, from any thread (a host's or the voice's news).</summary>
+    public void Note(string text) => Report("system", text);
+
+    /// <summary>Her thread is still alive (it ends a moment after she stops).</summary>
+    public bool LoopAlive => _loop.Alive;
+
     /// <summary>Stops her: the conversation, the voice, the keys, every job and the Claude Code session (their whole
-    /// process trees), and takes the HUD down.</summary>
-    public async Task StopAsync()
+    /// process trees), and takes the HUD down. Waits up to <paramref name="wait"/> (default 10 s) for her to wind
+    /// down; whatever she started is ended either way.</summary>
+    public async Task StopAsync(TimeSpan? wait = null)
     {
         _stop.Cancel();
         if (_main is { } main)
         {
             try
             {
-                await main.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+                await main.WaitAsync(wait ?? TimeSpan.FromSeconds(10)).ConfigureAwait(false);
             }
             catch (Exception)
             {
@@ -336,7 +352,9 @@ public sealed class Companion : IAsyncDisposable, IDisposable
         var st = Settings();
         lines.Add($"your voice: volume {Py.Str(st["volume_percent"])}%, speed {Py.SignedF(Py.Float(st["speed_percent"]))}%"
                   + (Cfg.VoiceMuted ? ", MUTED (HUD text only)" : "") + $"; HUD stays up {Py.F(Cfg.HudLingerS)} s");
-        lines.Add("background jobs: " + (js.Count > 0
+        if (Jobs.Unavailable is { } noJobs)
+            lines.Add($"background jobs: UNAVAILABLE here ({noJobs}): say so, never promise one");
+        else lines.Add("background jobs: " + (js.Count > 0
             ? PyJson.Dumps(new JsonArray(js.Select(j => (JsonNode?)new JsonObject
             {
                 ["id"] = j["id"]!.DeepClone(), ["label"] = j["label"]!.DeepClone(), ["state"] = j["state"]!.DeepClone(),
@@ -372,6 +390,7 @@ public sealed class Companion : IAsyncDisposable, IDisposable
 
     internal async Task<JsonNode?> StartJobAsync(string label, string task, string? ship, CancellationToken ct = default)
     {
+        if (Jobs.Unavailable is { } why) throw new InvalidOperationException($"background jobs are unavailable: {why}");
         var t0 = Py.Now();
         var sit = await Situation.DescribeAsync(_link, ct);
         var job = Jobs.Start(label, task, sit, t0, ship ?? "");
@@ -558,6 +577,41 @@ public sealed class Companion : IAsyncDisposable, IDisposable
         ["hud_seconds"] = Cfg.HudLingerS,
     };
 
+    /// <summary>What she is doing now, for the settings page: who she talks through, the HUD's state, her voice,
+    /// microphone and model downloads, the game link, jobs. Read on her thread.</summary>
+    public Task<JsonObject> StatusAsync() => _loop.InvokeAsync(() => Task.FromResult(StatusNow()));
+
+    JsonObject StatusNow()
+    {
+        var s = Hud.State;
+        var models = new JsonArray();
+        foreach (var (model, (stage, note, last)) in _progress)
+        {
+            models.Add(new JsonObject
+            {
+                ["model"] = model, ["stage"] = stage.ToString().ToLowerInvariant(), ["note"] = note,
+                ["percent"] = stage == ModelStage.Download && last.Total > 0 ? (int)(last.Done * 100 / last.Total) : null,
+            });
+        }
+        return new JsonObject
+        {
+            ["talks_through"] = _brain?.Label ?? "",
+            ["not_set_up"] = _brain is UnavailableBrain u ? u.Why : null,
+            ["mode"] = s.Mode, ["heard"] = s.Heard, ["reply"] = s.Reply, ["note"] = s.Note,
+            ["paused"] = Cfg.Paused,
+            ["voice"] = Speaker?.Voice,
+            ["voice_wanted"] = _o.Voice is not null && _o.UseVoice && Cfg.Voice is not ("" or "off"),
+            ["microphone"] = _mic?.Name,
+            ["microphone_wanted"] = _o.Voice is not null && _o.UseMicrophone,
+            ["speech_to_text"] = _stt is not null,
+            ["models"] = models,
+            ["hud_connected"] = Hud.Connected,
+            ["hud_error"] = Hud.Error,
+            ["jobs"] = new JsonArray(Jobs.Recent(600).Select(j => (JsonNode?)j.View()).ToArray()),
+            ["jobs_unavailable"] = Jobs.Unavailable,
+        };
+    }
+
     /// <summary>Changes voice volume/speed/mute, HUD linger or the performance switch now, and keeps them in the
     /// settings file. Returns what changed. Throws <see cref="FormatException"/> for a value that is not a number.</summary>
     internal JsonObject ApplySettings(JsonObject changes, bool save = true)
@@ -624,6 +678,16 @@ public sealed class Companion : IAsyncDisposable, IDisposable
         return (on ? "Vesper on" : "Vesper off (type /on, or vesper perf on)") + $"; {game}";
     }
 
+    /// <summary>Everything of Vesper off or on, as typing /off or /on does (the settings page's switch). Returns what
+    /// switched.</summary>
+    public Task<string> SwitchAsync(bool on) => _loop.InvokeAsync(async () =>
+    {
+        var note = await SwitchAllAsync(on, _stop.Token);
+        SayLine("system", note);
+        Set(note: note);
+        return note;
+    });
+
     /// <summary>A typed /command (settings without asking her). Returns what to show.</summary>
     internal string Command(string text)
     {
@@ -644,8 +708,25 @@ public sealed class Companion : IAsyncDisposable, IDisposable
         {
             return Prompts.CommandsHelp;
         }
-        return $"volume {Py.Round(Cfg.VoiceVolume * 100)}%  \u00B7  speed {Py.SignedF(Config.RatePct(Cfg.VoiceRate))}%  \u00B7  "
-               + $"{(Cfg.VoiceMuted ? "muted" : "voice on")}  \u00B7  HUD {Py.F(Cfg.HudLingerS)} s";
+        var summary = $"volume {Py.Round(Cfg.VoiceVolume * 100)}%  \u00B7  speed {Py.SignedF(Config.RatePct(Cfg.VoiceRate))}%  \u00B7  "
+                      + $"{(Cfg.VoiceMuted ? "muted" : "voice on")}  \u00B7  HUD {Py.F(Cfg.HudLingerS)} s";
+        if (name == "settings" && _o.OpenSettings is { } open)
+        {
+            // the browser takes a moment to come up: never on her thread
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    if (!open()) Report("system", "the settings page is not running");
+                }
+                catch (Exception e)
+                {
+                    Report("system", $"could not open the settings page: {e.Message}");
+                }
+            });
+            summary += "  \u00B7  settings page opening in your browser";
+        }
+        return summary;
     }
 
     /// <summary>Picks up the settings page (or the Python window): settings it saved, lines typed in it.</summary>
@@ -836,7 +917,7 @@ public sealed class Companion : IAsyncDisposable, IDisposable
         }
         var known = _progress.TryGetValue(p.Model, out var had);
         if (!known || had.Stage != p.Stage) SayLine("system", text); // each stage goes in the log, each percent only on the HUD
-        _progress[p.Model] = (p.Stage, text);
+        _progress[p.Model] = (p.Stage, text, p);
         if (!known || had.Note != text) Set(note: text);
     }
 
@@ -955,8 +1036,26 @@ public sealed class Companion : IAsyncDisposable, IDisposable
         var ct = _stop.Token;
         try
         {
-            _brain ??= _o.Brain ?? BrainFactory.Make(Cfg, Tools(), SnapshotAsync, Paths, _o.Credentials, _children);
-            await _brain.StartAsync(ct);
+            try
+            {
+                _brain ??= _o.Brain ?? BrainFactory.Make(Cfg, Tools(), SnapshotAsync, Paths, _o.Credentials, _children);
+            }
+            catch (BrainUnavailableException e) when (_o.KeepRunningWithoutBrain)
+            {
+                SayLine("error", e.Message);
+                _brain = new UnavailableBrain(e.Message);
+            }
+            try
+            {
+                await _brain.StartAsync(ct);
+            }
+            catch (Exception e) when (_o.KeepRunningWithoutBrain && !ct.IsCancellationRequested && _brain is not UnavailableBrain)
+            {
+                var why = $"{_brain.Label} did not start: {e.Message}";
+                await _brain.CloseAsync();
+                SayLine("error", why);
+                _brain = new UnavailableBrain(why);
+            }
         }
         catch (Exception e)
         {
@@ -1027,9 +1126,17 @@ public sealed class Companion : IAsyncDisposable, IDisposable
     {
         SayLine("system", $"talking through {_brain!.Label}");
         if (_brain is ClaudeBrain cb) SayLine("system", $"her tools are served over {cb.ToolTransport}");
+        if (Jobs.Unavailable is { } noJobs) SayLine("system", $"background jobs are unavailable: {noJobs}");
         Hud.Paused = Cfg.Paused;
         Hud.Start();
-        Set(mode: "idle", reply: "Vesper online.", note: "");
+        if (_brain is UnavailableBrain)
+        {
+            // the first run without Claude Code or a key: say where to fix it, and keep it up a while
+            var chat = Cfg.Chat.Count > 0 ? Cfg.Chat[0] : "the chat key";
+            Set(mode: "idle", reply: $"Vesper is not set up yet: press {chat} and type /settings.", note: "",
+                linger: Math.Max(60, Cfg.HudLingerS));
+        }
+        else Set(mode: "idle", reply: "Vesper online.", note: "");
         using var background = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var bg = background.Token;
         var loads = new List<Task>();

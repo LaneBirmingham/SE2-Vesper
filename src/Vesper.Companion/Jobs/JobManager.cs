@@ -13,7 +13,9 @@ namespace Vesper.Companion.Jobs;
 /// <param name="Command">How the brief tells the agent to run the CLI: <c>vesper</c>, or <c>uv run vesper</c> in a
 /// Python checkout. Bash with it is allowed without asking.</param>
 /// <param name="PathDir">A folder put first on the job's PATH (where vesper.exe is), or null.</param>
-public sealed record JobCli(string Workspace, string Command = "vesper", string? PathDir = null);
+/// <param name="Unavailable">Why jobs cannot run here (no workspace, no CLI), or null: she says so instead of
+/// starting one (<see cref="JobSetup.Resolve"/>).</param>
+public sealed record JobCli(string Workspace, string Command = "vesper", string? PathDir = null, string? Unavailable = null);
 
 /// <summary>
 /// Background jobs (Python: <c>jobs.JobManager</c>): <c>claude -p</c> with <c>--output-format stream-json</c>, kept
@@ -61,10 +63,17 @@ public sealed class JobManager
 
     public Job? Get(int id) => Jobs.FirstOrDefault(j => j.Id == id);
 
-    /// <summary>Starts a job now. Throws <see cref="InvalidOperationException"/> when its ship has a job already
-    /// (one job per ship) or too many run.</summary>
+    /// <summary>Why jobs cannot run here, or null (<see cref="JobCli.Unavailable"/>).</summary>
+    public string? Unavailable => _cli.Unavailable;
+
+    /// <summary>Where jobs run and how they call the CLI.</summary>
+    public JobCli Cli => _cli;
+
+    /// <summary>Starts a job now. Throws <see cref="InvalidOperationException"/> when jobs cannot run here, its
+    /// ship has a job already (one job per ship) or too many run.</summary>
     public Job Start(string label, string task, string situation = "", double? situationTime = null, string ship = "")
     {
+        if (_cli.Unavailable is { } why) throw new InvalidOperationException($"background jobs are unavailable: {why}");
         ship = Py.Squash(ship);
         if (ship.Length > 0 && Active().FirstOrDefault(j => string.Equals(j.Ship, ship, StringComparison.OrdinalIgnoreCase)) is { } busy)
             throw new InvalidOperationException($"job #{busy.Id} \"{busy.Label}\" is already working on {busy.Ship} (one job per ship): " +
@@ -111,7 +120,9 @@ public sealed class JobManager
     /// starts in a few seconds and does not spend turns on tools it may not use. The prompt goes in on stdin.</summary>
     public List<string> Command(Job job)
     {
-        var exe = Exe.Which(_cfg.Agent) ?? _cfg.Agent;
+        // Claude Code's native installer puts it in ~/.local/bin, which a game started from Steam may not have on PATH.
+        var exe = Exe.Which(_cfg.Agent) ?? (JobSetup.IsClaude(_cfg.Agent) ? Brains.BrainFactory.FindClaude(_cfg.Agent) : null)
+                  ?? _cfg.Agent;
         var allowed = _cfg.AgentTools.ToList();
         var cliTool = $"Bash({_cli.Command}:*)";
         if (!allowed.Contains(cliTool)) allowed.Insert(0, cliTool);

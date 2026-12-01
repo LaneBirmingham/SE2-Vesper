@@ -59,7 +59,7 @@ public sealed class CompanionInstance : IDisposable
         }
     }
 
-    static bool Alive(int pid)
+    internal static bool Alive(int pid)
     {
         if (pid <= 0) return false;
         if (!OperatingSystem.IsWindows())

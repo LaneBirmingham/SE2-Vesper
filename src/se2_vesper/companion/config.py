@@ -90,6 +90,11 @@ class Config:
     job_timeout_s: int = 1800
     # HUD: seconds it stays up after the last activity (talking, a reply, a job change).
     hud_linger_s: float = 12.0
+    # The C# companion inside the game plugin (read there only; kept here so both write the same file).
+    in_game: bool = True  # false: she stays off in game (run her with `vesper companion run` instead)
+    jobs_workspace: str = ""  # where her jobs run (AGENTS.md + the se2-vesper skill); empty: found
+    vesper_cli: str = ""  # vesper.exe (or its folder) for her jobs; empty: found
+    page_port: int = 41987  # her settings page on 127.0.0.1 (the next free port when taken)
 
     @classmethod
     def load(cls, path: Path | None = None) -> Config:

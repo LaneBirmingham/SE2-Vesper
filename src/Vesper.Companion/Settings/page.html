@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Vesper</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='%234fd1e8' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%234fd1e8'/%3E%3C/svg%3E">
+<style nonce="{{nonce}}">
+:root {
+  --bg: #0b0f14; --panel: #121821; --panel2: #18202b; --line: #263241; --text: #e6edf3; --dim: #9aa7b4;
+  --accent: #4fd1e8; --accent-ink: #062a31; --amber: #e3b341; --red: #ff7b72; --green: #56d364;
+  --radius: 10px; color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #f4f6f8; --panel: #ffffff; --panel2: #eef2f5; --line: #d0d7de; --text: #1f2328; --dim: #57606a;
+  --accent: #0a6c80; --accent-ink: #ffffff; --amber: #8a5a00; --red: #c4232d; --green: #1a7f37; color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body { font: 15px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; min-height: 100vh; }
+a { color: var(--accent); }
+h1, h2 { margin: 0; font-weight: 600; }
+h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip { position: absolute; left: 12px; top: -40px; background: var(--accent); color: var(--accent-ink); padding: 6px 10px; border-radius: 6px; z-index: 9; }
+.skip:focus { top: 8px; }
+
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; }
+.brand { display: flex; align-items: center; gap: 10px; margin-right: auto; }
+.brand h1 { font-size: 20px; letter-spacing: .02em; }
+.core { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--dim); position: relative; flex: none; }
+.core::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--dim); }
+.core.idle, .core.speaking { border-color: var(--accent); } .core.idle::after, .core.speaking::after { background: var(--accent); }
+.core.listening { border-color: var(--green); } .core.listening::after { background: var(--green); }
+.core.thinking, .core.transcribing { border-color: var(--amber); } .core.thinking::after, .core.transcribing::after { background: var(--amber); }
+.core.speaking, .core.listening, .core.thinking, .core.transcribing { animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .45; } }
+.pill { font-size: 13px; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); }
+.pill.ok { color: var(--green); border-color: currentColor; }
+.pill.warn { color: var(--amber); border-color: currentColor; }
+.pill.bad { color: var(--red); border-color: currentColor; }
+.actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+button { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button:disabled { opacity: .55; cursor: default; }
+button.link { background: none; border: none; padding: 0 2px; color: var(--accent); text-decoration: underline; }
+input[type=text], input[type=password], input[type=url], select {
+  width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+}
+input[type=text]:hover, input[type=password]:hover, input[type=url]:hover, select:hover { border-color: var(--dim); }
+label { display: block; }
+.field { margin: 10px 0 0; }
+.field > span, .field > label { font-size: 13px; color: var(--dim); margin-bottom: 4px; display: block; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.row > input { flex: 1 1 180px; width: auto; }
+.switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+.switch input { appearance: none; width: 38px; height: 22px; border-radius: 999px; background: var(--line); position: relative; margin: 0; cursor: pointer; transition: background .15s; }
+.switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--text); transition: transform .15s; }
+.switch input:checked { background: var(--accent); }
+.switch input:checked::after { transform: translateX(16px); background: var(--accent-ink); }
+
+.banner { margin: 14px 20px 0; padding: 12px 14px; border-radius: var(--radius); border: 1px solid var(--amber); background: color-mix(in srgb, var(--amber) 12%, var(--panel)); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.banner.bad { border-color: var(--red); background: color-mix(in srgb, var(--red) 12%, var(--panel)); }
+.banner p { margin: 0; flex: 1 1 320px; }
+
+main { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); gap: 18px; padding: 18px 20px 8px; align-items: start; }
+@media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px 16px; }
+.card + .card { margin-top: 14px; }
+.card header, .card .head { all: unset; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.note { font-size: 13px; color: var(--dim); margin: 8px 0 0; }
+.msg { font-size: 13px; margin: 8px 0 0; min-height: 1.2em; }
+.msg.ok { color: var(--green); } .msg.bad { color: var(--red); }
+.restart { color: var(--amber); font-size: 12px; font-weight: 600; letter-spacing: .02em; }
+
+.convo { display: flex; flex-direction: column; height: calc(100vh - 110px); min-height: 460px; position: sticky; top: 76px; }
+@media (max-width: 900px) { .convo { position: static; height: 70vh; } }
+#log { flex: 1; overflow-y: auto; padding: 4px 4px 8px; border-top: 1px solid var(--line); scroll-behavior: auto; }
+#log.hide-sys .sys { display: none; }
+.line { padding: 8px 6px 6px; border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent); }
+.line .who { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.line time { font-weight: 400; letter-spacing: 0; margin-left: 6px; opacity: .8; }
+.line .text { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 2px; }
+.who-vesper .who { color: var(--accent); }
+.who-job .who { color: var(--amber); }
+.who-error .who, .who-error .text { color: var(--red); }
+.who-you .text { color: var(--dim); font-style: italic; }
+.sys .text { color: var(--dim); font-size: 13px; }
+#mode { font-size: 13px; color: var(--dim); min-height: 1.4em; padding: 6px 4px 0; }
+#say { display: flex; gap: 8px; margin-top: 8px; }
+#say input { flex: 1; }
+
+dl.status { display: grid; grid-template-columns: max-content 1fr; gap: 8px 14px; margin: 0; }
+dl.status dt { color: var(--dim); font-size: 13px; padding-top: 1px; }
+dl.status dd { margin: 0; overflow-wrap: anywhere; }
+.ok-t { color: var(--green); } .warn-t { color: var(--amber); } .bad-t { color: var(--red); }
+progress { width: 100%; height: 6px; accent-color: var(--accent); margin-top: 4px; display: block; }
+ul.plain { list-style: none; padding: 0; margin: 4px 0 0; }
+ul.plain li { font-size: 13px; color: var(--dim); }
+
+.slider { display: grid; grid-template-columns: 120px 1fr 56px; align-items: center; gap: 10px; margin-top: 10px; }
+.slider label { font-size: 14px; color: var(--text); }
+.slider output { text-align: right; color: var(--accent); font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 8px 0 0; padding: 6px 12px 10px; }
+legend { font-size: 13px; color: var(--dim); padding: 0 4px; }
+.choice { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; cursor: pointer; }
+.choice input { margin-top: 4px; accent-color: var(--accent); }
+.choice small { display: block; color: var(--dim); font-size: 13px; }
+.keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0 12px; }
+.formbar { display: flex; align-items: center; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
+code, .mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 13px; }
+footer { padding: 6px 20px 22px; color: var(--dim); font-size: 12px; }
+footer p { margin: 4px 0; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#line">Skip to the message box</a>
+<header>
+  <div class="brand">
+    <span id="core" class="core" aria-hidden="true"></span>
+    <h1>Vesper</h1>
+    <span id="pill" class="pill" role="status">connecting</span>
+  </div>
+  <div class="actions">
+    <label class="switch" title="Everything of Vesper off or on: her voice, HUD and keys, and the holo tables and HUD in game (like typing /off or /on)">
+      <input type="checkbox" id="power" role="switch"> Vesper on
+    </label>
+    <button type="button" id="restart">Restart Vesper</button>
+    <button type="button" id="theme" aria-pressed="false">Light</button>
+  </div>
+</header>
+
+<div id="lost" class="banner bad" role="alert" hidden><p>Lost contact with Vesper: the game may have closed. Trying again.</p></div>
+<div id="banner" class="banner" role="status" hidden><p id="banner-text"></p><button type="button" id="banner-restart" class="primary">Restart Vesper</button></div>
+
+<main>
+  <section class="card convo" aria-labelledby="h-convo">
+    <div class="head">
+      <h2 id="h-convo">Conversation</h2>
+      <label class="switch"><input type="checkbox" id="show-system"> System lines</label>
+    </div>
+    <div id="log" class="hide-sys" role="log" aria-live="polite" aria-label="Conversation" tabindex="0"></div>
+    <div id="mode" aria-live="off"></div>
+    <form id="say" autocomplete="off">
+      <label for="line" class="sr">Type to Vesper</label>
+      <input type="text" id="line" maxlength="2000" placeholder="Type to her (or /volume 80, /mute, /off)">
+      <button type="submit" class="primary">Send</button>
+    </form>
+    <p class="note" id="say-hint">In game the chat key opens a line on the HUD: Enter sends, Esc cancels.</p>
+  </section>
+
+  <div>
+    <section class="card" aria-labelledby="h-status">
+      <div class="head"><h2 id="h-status">Status</h2></div>
+      <dl class="status">
+        <dt>Talks through</dt><dd id="st-talks">-</dd>
+        <dt>Claude Code</dt><dd><span id="st-claude">-</span> <button type="button" class="link" id="claude-check">check</button></dd>
+        <dt>Voice</dt><dd id="st-voice">-</dd>
+        <dt>Speech to text</dt><dd id="st-stt">-</dd>
+        <dt>Game</dt><dd id="st-game">-</dd>
+        <dt>Jobs</dt><dd id="st-jobs">-</dd>
+      </dl>
+      <ul class="plain" id="st-problems"></ul>
+    </section>
+
+    <section class="card" aria-labelledby="h-live">
+      <div class="head"><h2 id="h-live">Voice and HUD</h2><span class="note">changes at once</span></div>
+      <div class="slider"><label for="volume">Volume</label><input type="range" id="volume" min="0" max="150" step="5"><output id="volume-v" for="volume"></output></div>
+      <div class="slider"><label for="speed">Speaking speed</label><input type="range" id="speed" min="-50" max="100" step="1"><output id="speed-v" for="speed"></output></div>
+      <div class="slider"><label for="linger">HUD stays up</label><input type="range" id="linger" min="3" max="120" step="1"><output id="linger-v" for="linger"></output></div>
+      <div class="field"><label class="switch"><input type="checkbox" id="muted"> Mute her voice (HUD text only)</label></div>
+      <p class="msg" id="live-msg" role="status"></p>
+    </section>
+
+    <form class="card" id="talks" aria-labelledby="h-talks" autocomplete="off">
+      <div class="head"><h2 id="h-talks">How she talks</h2><span class="restart">restart of Vesper</span></div>
+      <fieldset>
+        <legend>Talk through</legend>
+        <label class="choice"><input type="radio" name="mode" value="claude"><span>Claude Code<small>Your Claude login, no extra key. It also runs her background jobs.</small></span></label>
+        <label class="choice"><input type="radio" name="mode" value="api"><span>An OpenAI-compatible endpoint<small>DeepSeek, OpenAI, OpenRouter, or a local server (Ollama, LM Studio).</small></span></label>
+        <label class="choice"><input type="radio" name="mode" value="auto"><span>Auto<small>The endpoint when it has a key, else Claude Code.</small></span></label>
+      </fieldset>
+      <div id="claude-fields">
+        <div class="field"><label for="claude_model">Claude model</label><input type="text" id="claude_model" name="claude_model" placeholder="haiku" spellcheck="false"></div>
+      </div>
+      <div id="api-fields">
+        <div class="field"><label for="api_base">Endpoint base URL</label><input type="url" id="api_base" name="api_base" placeholder="https://api.deepseek.com" spellcheck="false"></div>
+        <div class="field"><label for="api_model">Model</label><input type="text" id="api_model" name="api_model" placeholder="deepseek-flash" spellcheck="false"></div>
+        <div class="field">
+          <label for="api_key">API key <span id="key-state" class="note"></span></label>
+          <div class="row">
+            <input type="password" id="api_key" autocomplete="new-password" spellcheck="false" placeholder="paste a new key">
+            <button type="button" id="key-save">Save key</button>
+            <button type="button" id="key-remove">Remove</button>
+          </div>
+          <p class="note">Kept in the Windows Credential Manager for this endpoint's host only, never in a file and never shown again.</p>
+        </div>
+        <div class="formbar"><button type="button" id="test">Test the endpoint</button><span class="msg" id="test-msg" role="status"></span></div>
+      </div>
+      <div class="formbar"><button type="submit" class="primary">Save</button><span class="msg" id="talks-msg" role="status"></span></div>
+    </form>
+
+    <form class="card" id="speech" aria-labelledby="h-speech" autocomplete="off">
+      <div class="head"><h2 id="h-speech">Voice and microphone</h2><span class="restart">restart of Vesper</span></div>
+      <div class="field"><label for="voice">Her voice</label><select id="voice" name="voice"></select></div>
+      <div class="field"><label for="mic">Microphone</label><select id="mic" name="mic"></select></div>
+      <p class="note" id="speech-note"></p>
+      <div class="formbar"><button type="submit" class="primary">Save</button><span class="msg" id="speech-msg" role="status"></span></div>
+    </form>
+
+    <form class="card" id="keys" aria-labelledby="h-keys" autocomplete="off">
+      <div class="head"><h2 id="h-keys">Keys</h2><span class="restart">restart of Vesper</span></div>
+      <div class="keys">
+        <div class="field"><label for="ptt">Push to talk</label><input type="text" id="ptt" name="ptt" spellcheck="false"></div>
+        <div class="field"><label for="hud">Pin the HUD</label><input type="text" id="hud" name="hud" spellcheck="false"></div>
+        <div class="field"><label for="read">Full text</label><input type="text" id="read" name="read" spellcheck="false"></div>
+        <div class="field"><label for="skip">Skip her voice</label><input type="text" id="skip" name="skip" spellcheck="false"></div>
+        <div class="field"><label for="chat">Type to her</label><input type="text" id="chat" name="chat" spellcheck="false"></div>
+      </div>
+      <p class="note">Key names like F3, HOME, END, INSERT, MOUSE5, or LCTRL+F8; several keys: comma separated. The game binds every F key but F3 and F10, and none of Insert, Home, End, PageUp, PageDown or ScrollLock. Type to her is one key.</p>
+      <div class="formbar"><button type="submit" class="primary">Save</button><span class="msg" id="keys-msg" role="status"></span></div>
+    </form>
+
+    <form class="card" id="jobs" aria-labelledby="h-jobs" autocomplete="off">
+      <div class="head"><h2 id="h-jobs">Background jobs</h2><span class="restart">restart of Vesper</span></div>
+      <p class="note" id="jobs-note"></p>
+      <div class="field"><label for="jobs_workspace">Workspace (a folder with AGENTS.md and the se2-vesper skill)</label><input type="text" id="jobs_workspace" name="jobs_workspace" placeholder="found next to the plugin" spellcheck="false"></div>
+      <div class="field"><label for="vesper_cli">vesper.exe (or its folder)</label><input type="text" id="vesper_cli" name="vesper_cli" placeholder="found next to the plugin" spellcheck="false"></div>
+      <div class="formbar"><button type="submit" class="primary">Save</button><span class="msg" id="jobs-msg" role="status"></span></div>
+    </form>
+  </div>
+</main>
+
+<footer>
+  <p id="files"></p>
+  <p>Keep this page's address to yourself: it is the key to it, and it changes every time she starts.</p>
+</footer>
+
+<script nonce="{{nonce}}">
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const log = $('log');
+  const WHO = { you: 'You', vesper: 'Vesper', job: 'Job', error: 'Error', system: 'System', tool: 'Tool' };
+  const MODES = { listening: 'Listening', transcribing: 'Writing down what you said', thinking: 'Thinking', speaking: 'Speaking' };
+  const st = { first: true, feedNext: 0, touched: 0, powerAt: 0, dirty: new Set(), last: null, live: null, liveTimer: 0 };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  async function api(path, body) {
+    const init = body === undefined
+      ? { cache: 'no-store', credentials: 'same-origin' }
+      : { method: 'POST', cache: 'no-store', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+    const r = await fetch('api/' + path, init);
+    let data = null;
+    try { data = await r.json(); } catch (e) { data = null; }
+    if (!r.ok) throw new Error((data && data.error) || ('the page answered ' + r.status));
+    return data;
+  }
+
+  function msg(id, text, kind) {
+    const el = $(id);
+    el.textContent = text || '';
+    el.className = 'msg' + (kind ? ' ' + kind : '');
+  }
+
+  // ---------------------------------------------------------------- theme
+  function setTheme(light) {
+    document.documentElement.dataset.theme = light ? 'light' : 'dark';
+    $('theme').textContent = light ? 'Dark' : 'Light';
+    $('theme').setAttribute('aria-pressed', String(light));
+    try { localStorage.setItem('vesper-theme', light ? 'light' : 'dark'); } catch (e) { /* private mode */ }
+  }
+  let savedTheme = null;
+  try { savedTheme = localStorage.getItem('vesper-theme'); } catch (e) { /* private mode */ }
+  setTheme(savedTheme === 'light');
+  $('theme').addEventListener('click', () => setTheme(document.documentElement.dataset.theme !== 'light'));
+
+  // ---------------------------------------------------------------- conversation
+  function fmtTime(t) {
+    const d = new Date(t * 1000);
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function addLine(l) {
+    const who = WHO[l.who] ? l.who : 'system';
+    const row = document.createElement('div');
+    row.className = 'line who-' + who + (who === 'system' || who === 'tool' ? ' sys' : '');
+    const head = document.createElement('div');
+    head.className = 'who';
+    head.textContent = WHO[who];
+    const time = document.createElement('time');
+    time.textContent = fmtTime(l.t);
+    head.append(time);
+    const text = document.createElement('div');
+    text.className = 'text';
+    text.textContent = l.text;
+    row.append(head, text);
+    log.append(row);
+    while (log.childElementCount > 600) log.firstElementChild.remove();
+  }
+
+  function nearBottom() { return log.scrollHeight - log.scrollTop - log.clientHeight < 80; }
+
+  async function feedLoop() {
+    for (;;) {
+      try {
+        const d = await api('feed?after=' + st.feedNext + '&wait=20');
+        if (d.lines.length && d.lines[0].seq <= st.feedNext) log.textContent = ''; // a new game: start over
+        const stick = nearBottom();
+        for (const l of d.lines) addLine(l);
+        st.feedNext = d.next;
+        if (stick || st.first) log.scrollTop = log.scrollHeight;
+        lost(false);
+      } catch (e) {
+        lost(true);
+        await sleep(3000);
+      }
+    }
+  }
+
+  $('show-system').addEventListener('change', (e) => {
+    log.classList.toggle('hide-sys', !e.target.checked);
+    log.scrollTop = log.scrollHeight;
+  });
+
+  $('say').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const input = $('line');
+    const text = input.value.trim();
+    if (!text) return;
+    input.disabled = true;
+    try {
+      await api('send', { text });
+      input.value = '';
+      $('say-hint').textContent = st.chatHint || '';
+      log.scrollTop = log.scrollHeight;
+    } catch (err) {
+      $('say-hint').textContent = 'Not sent: ' + err.message;
+    } finally {
+      input.disabled = false;
+      input.focus();
+    }
+  });
+
+  // ---------------------------------------------------------------- live settings
+  const SLIDERS = {
+    volume: { key: 'voice_volume', fmt: (v) => v + '%', from: (s) => Math.round(s.voice_volume * 100), to: (v) => v / 100 },
+    speed: { key: 'voice_rate', fmt: (v) => (v >= 0 ? '+' : '') + v + '%', from: (s) => parseInt(String(s.voice_rate), 10) || 0, to: (v) => v },
+    linger: { key: 'hud_linger_s', fmt: (v) => v + ' s', from: (s) => Math.round(s.hud_linger_s), to: (v) => v },
+  };
+
+  function showSlider(id) {
+    const el = $(id);
+    const text = SLIDERS[id].fmt(Number(el.value));
+    $(id + '-v').textContent = text;
+    el.setAttribute('aria-valuetext', text);
+  }
+
+  function sendLive(changes) {
+    st.live = Object.assign(st.live || {}, changes);
+    st.touched = Date.now();
+    clearTimeout(st.liveTimer);
+    st.liveTimer = setTimeout(async () => {
+      const body = st.live;
+      st.live = null;
+      try {
+        await api('live', body);
+        msg('live-msg', '');
+      } catch (err) {
+        msg('live-msg', err.message, 'bad');
+      }
+    }, 200);
+  }
+
+  for (const id of Object.keys(SLIDERS)) {
+    $(id).addEventListener('input', () => {
+      showSlider(id);
+      sendLive({ [SLIDERS[id].key]: SLIDERS[id].to(Number($(id).value)) });
+    });
+  }
+  $('muted').addEventListener('change', (e) => sendLive({ voice_muted: e.target.checked }));
+
+  $('power').addEventListener('change', async (e) => {
+    const on = e.target.checked;
+    e.target.disabled = true;
+    st.powerAt = Date.now();
+    try {
+      const r = await api('power', { on });
+      msg('live-msg', r.note, 'ok');
+    } catch (err) {
+      msg('live-msg', err.message, 'bad');
+      e.target.checked = !on;
+    } finally {
+      e.target.disabled = false;
+    }
+  });
+
+  // ---------------------------------------------------------------- settings forms
+  const FORMS = { talks: ['mode', 'claude_model', 'api_base', 'api_model'], speech: ['voice', 'mic'], keys: ['ptt', 'hud', 'read', 'skip', 'chat'], jobs: ['jobs_workspace', 'vesper_cli'] };
+
+  function value(name) {
+    if (name === 'mode') {
+      const r = document.querySelector('input[name=mode]:checked');
+      return r ? r.value : 'auto';
+    }
+    return $(name).value.trim();
+  }
+
+  function fill(form, s) {
+    for (const name of FORMS[form]) {
+      if (name === 'mode') {
+        for (const r of document.querySelectorAll('input[name=mode]')) r.checked = r.value === s.mode;
+      } else if (Array.isArray(s[name])) {
+        $(name).value = s[name].join(', ');
+      } else if (name === 'voice') {
+        setSelect('voice', s.voice === '' ? 'off' : s.voice);
+      } else if (name === 'mic') {
+        setSelect('mic', s.mic);
+      } else {
+        $(name).value = s[name] == null ? '' : s[name];
+      }
+    }
+    if (form === 'talks') showModeFields();
+  }
+
+  function setSelect(id, v) {
+    const sel = $(id);
+    if (![...sel.options].some((o) => o.value === v)) {
+      const o = document.createElement('option');
+      o.value = v;
+      o.textContent = v || 'Windows default';
+      sel.append(o);
+    }
+    sel.value = v;
+  }
+
+  function showModeFields() {
+    const m = value('mode');
+    $('claude-fields').hidden = m === 'api';
+    $('api-fields').hidden = m === 'claude';
+  }
+
+  for (const form of Object.keys(FORMS)) {
+    const el = $(form);
+    el.addEventListener('input', () => st.dirty.add(form));
+    el.addEventListener('change', () => { st.dirty.add(form); if (form === 'talks') showModeFields(); });
+    el.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = {};
+      for (const name of FORMS[form]) body[name] = value(name);
+      msg(form + '-msg', 'Saving...');
+      try {
+        const r = await api('settings', body);
+        st.dirty.delete(form);
+        msg(form + '-msg', r.restart_needed.length ? 'Saved: restart Vesper to use it.' : 'Saved.', 'ok');
+        pollNow();
+      } catch (err) {
+        msg(form + '-msg', err.message, 'bad');
+      }
+    });
+  }
+
+  async function saveKey(key) {
+    msg('test-msg', key ? 'Saving the key...' : 'Removing the key...');
+    try {
+      const r = await api('key', { api_base: value('api_base'), key });
+      $('api_key').value = '';
+      msg('test-msg', key ? 'Key saved for ' + r.api_base + ': restart Vesper to use it.' : 'Key removed for ' + r.api_base + '.', 'ok');
+      pollNow();
+    } catch (err) {
+      msg('test-msg', err.message, 'bad');
+    }
+  }
+  $('key-save').addEventListener('click', () => {
+    const k = $('api_key').value.trim();
+    if (!k) { msg('test-msg', 'Paste a key first.', 'bad'); $('api_key').focus(); return; }
+    saveKey(k);
+  });
+  $('key-remove').addEventListener('click', () => saveKey(''));
+
+  $('test').addEventListener('click', async () => {
+    const btn = $('test');
+    btn.disabled = true;
+    msg('test-msg', 'Asking the endpoint...');
+    try {
+      const r = await api('test', { api_base: value('api_base'), api_model: value('api_model'), key: $('api_key').value.trim() });
+      msg('test-msg', (r.ok ? 'Works (' + r.seconds + ' s): ' : 'Failed: ') + r.message, r.ok ? 'ok' : 'bad');
+    } catch (err) {
+      msg('test-msg', err.message, 'bad');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('claude-check').addEventListener('click', async () => {
+    $('st-claude').textContent = 'checking...';
+    try { await api('claude', {}); } catch (e) { /* shown by the next poll */ }
+    pollNow();
+  });
+
+  async function restart() {
+    for (const b of [$('restart'), $('banner-restart')]) b.disabled = true;
+    try {
+      await api('restart', {});
+      $('pill').textContent = 'restarting';
+    } catch (err) {
+      msg('live-msg', err.message, 'bad');
+    } finally {
+      setTimeout(() => { for (const b of [$('restart'), $('banner-restart')]) b.disabled = false; }, 3000);
+    }
+  }
+  $('restart').addEventListener('click', restart);
+  $('banner-restart').addEventListener('click', restart);
+
+  // ---------------------------------------------------------------- options
+  async function loadOptions() {
+    try {
+      const o = await api('options');
+      const voice = $('voice');
+      voice.textContent = '';
+      const off = document.createElement('option');
+      off.value = 'off';
+      off.textContent = 'Off (HUD text only)';
+      voice.append(off);
+      const groups = {};
+      for (const v of o.voices) {
+        const lang = v.description.split(',')[0];
+        if (!groups[lang]) {
+          groups[lang] = document.createElement('optgroup');
+          groups[lang].label = lang;
+          voice.append(groups[lang]);
+        }
+        const opt = document.createElement('option');
+        opt.value = v.id;
+        opt.textContent = v.id + ' (' + v.description.split(', ').slice(1).join(', ') + ')';
+        groups[lang].append(opt);
+      }
+      const mic = $('mic');
+      mic.textContent = '';
+      const def = document.createElement('option');
+      def.value = '';
+      def.textContent = 'Windows default';
+      mic.append(def);
+      for (const m of o.microphones) {
+        const opt = document.createElement('option');
+        opt.value = m;
+        opt.textContent = m;
+        mic.append(opt);
+      }
+      $('speech-note').textContent = o.voices.length ? '' : 'No voice in this build: she shows text only.';
+    } catch (e) { /* the next state poll retries nothing here; the selects keep the saved values */ }
+  }
+
+  // ---------------------------------------------------------------- state
+  function setText(id, text, kind) {
+    const el = $(id);
+    el.textContent = text;
+    el.className = kind ? kind + '-t' : '';
+  }
+
+  function modelLine(models, name) {
+    return (models || []).find((m) => m.model === name);
+  }
+
+  function speechText(sp, name, ready, readyText, wanted, offText) {
+    const m = modelLine(sp.models, name);
+    if (ready) return [readyText, 'ok'];
+    if (m) return [m.note, m.stage === 'failed' ? 'bad' : 'warn', m.percent];
+    if (!sp.available) return ['not in this build (text only)', ''];
+    if (!wanted) return [offText, ''];
+    return ['loading', 'warn'];
+  }
+
+  function lost(on) {
+    $('lost').hidden = !on;
+    if (on) { $('pill').textContent = 'not reachable'; $('pill').className = 'pill bad'; }
+  }
+
+  function render(s) {
+    const v = s.vesper;
+    st.last = s;
+    // header
+    const pill = $('pill');
+    const notSetUp = v.not_set_up;
+    if (v.state === 'running' && !notSetUp) { pill.textContent = v.paused ? 'switched off' : 'running'; pill.className = 'pill ' + (v.paused ? 'warn' : 'ok'); }
+    else if (v.state === 'running') { pill.textContent = 'not set up'; pill.className = 'pill warn'; }
+    else if (v.state === 'starting') { pill.textContent = 'starting'; pill.className = 'pill warn'; }
+    else { pill.textContent = v.state; pill.className = 'pill bad'; }
+    $('core').className = 'core ' + (v.state === 'running' && !v.paused ? v.mode : '');
+    $('mode').textContent = MODES[v.mode] ? MODES[v.mode] + '...' : (v.note || '');
+    if (Date.now() - st.powerAt > 3000) $('power').checked = !v.paused;
+    $('power').disabled = v.state !== 'running';
+    $('line').placeholder = v.state === 'running' ? 'Type to her (or /volume 80, /mute, /off)' : 'Vesper is not running';
+
+    // banner: what needs doing, most important first
+    let banner = '';
+    let bad = false;
+    if (v.state === 'stopped') { banner = 'Vesper is stopped: ' + (v.why || 'she was stopped') + '.'; bad = true; }
+    else if (v.state === 'off') { banner = 'Vesper stays off here: ' + v.why; bad = true; }
+    else if (notSetUp) banner = 'She cannot talk yet: ' + notSetUp + ' Pick how she talks below, save, then restart her.';
+    else if (s.restart_needed.length) banner = 'Saved changes wait for a restart of Vesper: ' + s.restart_needed.join(', ').replace(/_/g, ' ') + '.';
+    $('banner').hidden = !banner;
+    $('banner').className = 'banner' + (bad ? ' bad' : '');
+    $('banner-text').textContent = banner;
+    $('banner-restart').textContent = v.state === 'stopped' ? 'Start Vesper' : 'Restart Vesper';
+    $('banner-restart').hidden = v.state === 'off';
+
+    // status
+    setText('st-talks', v.talks_through || '-', notSetUp ? 'warn' : '');
+    const c = s.claude;
+    if (!c.path && c.checking) setText('st-claude', 'looking...', '');
+    else if (!c.path) setText('st-claude', 'not installed (claude.com/claude-code)', 'warn');
+    else if (c.signed_in === true) setText('st-claude', 'installed, signed in', 'ok');
+    else if (c.signed_in === false) setText('st-claude', 'installed, not signed in: run claude once', 'warn');
+    else setText('st-claude', c.checking ? 'installed, checking the sign-in...' : 'installed', '');
+    const sp = s.speech;
+    const [vt, vk] = speechText(sp, 'voice', !!sp.voice, (sp.voice || '') + ', ready', sp.voice_wanted, 'off (HUD text only)');
+    setText('st-voice', vt, vk);
+    const [mt, mk] = speechText(sp, 'speech to text', sp.speech_to_text && !!sp.microphone, 'ready (' + (sp.microphone || '') + ')', sp.microphone_wanted, 'off');
+    setText('st-stt', mt, mk);
+    for (const [id, name] of [['st-voice', 'voice'], ['st-stt', 'speech to text']]) {
+      const m = modelLine(sp.models, name);
+      if (m && m.percent != null) {
+        const p = document.createElement('progress');
+        p.max = 100;
+        p.value = m.percent;
+        p.setAttribute('aria-label', name + ' download');
+        $(id).append(p);
+      }
+    }
+    const l = s.link;
+    if (!l.connected) setText('st-game', 'Vesper Link not answering' + (l.error ? ': ' + l.error : ''), 'bad');
+    else if (l.world_loaded) setText('st-game', 'world ' + (l.world ? '"' + l.world + '"' : '') + ' loaded' + (l.simulating ? '' : ', paused'), 'ok');
+    else setText('st-game', 'Vesper Link up, no world loaded', '');
+    const j = s.jobs;
+    if (!j.available) setText('st-jobs', 'unavailable: ' + j.why, 'warn');
+    else {
+      const running = j.list.filter((x) => x.state === 'running' || x.state === 'starting');
+      setText('st-jobs', running.length ? running.map((x) => '#' + x.id + ' ' + x.label + ': ' + x.activity).join('; ') : 'none running', '');
+    }
+    const probs = $('st-problems');
+    probs.textContent = '';
+    for (const p of v.problems) {
+      const li = document.createElement('li');
+      li.textContent = p;
+      probs.append(li);
+    }
+    $('jobs-note').textContent = j.available
+      ? 'They run in ' + j.workspace + ' with ' + j.cli + (j.cli_dir ? ' (' + j.cli_dir + ')' : '') + '.'
+      : 'Unavailable: ' + j.why;
+
+    // settings
+    const set = s.settings;
+    if (Date.now() - st.touched > 1500 && !st.live) {
+      for (const id of Object.keys(SLIDERS)) { $(id).value = SLIDERS[id].from(set); showSlider(id); }
+      $('muted').checked = !!set.voice_muted;
+    }
+    for (const form of Object.keys(FORMS)) if (st.first || !st.dirty.has(form)) fill(form, set);
+    $('key-state').textContent = set.api_key_set ? '(one is stored)' : '(none stored)';
+    st.chatHint = 'In game ' + set.chat.join('/') + ' opens a line on the HUD: Enter sends, Esc cancels. Typed /volume 80, /speed 20, /mute work here and there.';
+    if (!/^Not sent/.test($('say-hint').textContent)) $('say-hint').textContent = st.chatHint;
+    $('files').textContent = 'Settings: ' + s.files.settings + '   Log: ' + s.files.log + (s.version ? '   Vesper ' + s.version : '');
+    st.first = false;
+  }
+
+  let pollTimer = 0;
+  async function poll() {
+    clearTimeout(pollTimer);
+    try {
+      render(await api('state'));
+      lost(false);
+    } catch (e) {
+      lost(true);
+    }
+    pollTimer = setTimeout(poll, document.hidden ? 10000 : 2000);
+  }
+  function pollNow() { setTimeout(poll, 150); }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pollNow(); });
+
+  loadOptions().then(poll);
+  feedLoop();
+})();
+</script>
+</body>
+</html>

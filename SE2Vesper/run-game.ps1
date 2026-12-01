@@ -6,7 +6,8 @@
 #   run-game.ps1 -Release   build Release (what package.ps1 ships)
 # Game folder: the retail Steam install - this machine's Game2Dir.local.props, else found through
 # Steam by tools\find-game.ps1 (then remembered in Game2Dir.local.props).
-# The companion (voice, HUD updates, keys) is separate: `uv run vesper companion run` from the repo root.
+# Vesper herself (voice, HUD updates, keys) runs inside the plugin; `no-companion` in the runtime folder keeps her
+# off (then `uv run vesper companion run` from the repo root runs the separate one).
 param([switch]$NoBuild, [switch]$NoLaunch, [switch]$Release)
 $ErrorActionPreference = "Stop"
 
@@ -48,7 +49,7 @@ if (-not $NoBuild) {
 $built = Join-Path $plugin "bin\$config"
 if (-not (Test-Path (Join-Path $built "SE2Vesper.dll"))) { throw "No build output at $built" }
 New-Item -ItemType Directory -Force $deployDir | Out-Null
-Copy-Item (Join-Path $built "*.dll") $deployDir -Force   # SE2Vesper.dll + 0Harmony.dll
+Copy-Item (Join-Path $built "*.dll") $deployDir -Force   # SE2Vesper.dll, 0Harmony.dll and hers (companion, voice, NAudio, sherpa-onnx)
 Copy-Item (Join-Path $plugin "Loader\bin\$config\SE2Vesper.Loader.dll") $deployDir -Force
 Get-ChildItem $deployDir -Filter *.pdb | Remove-Item -Force
 Copy-Item (Join-Path $built "*.pdb") $deployDir -Force -ErrorAction SilentlyContinue

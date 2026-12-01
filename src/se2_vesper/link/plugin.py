@@ -5,6 +5,7 @@ Files the game loads (``install_dir()``)::
 
     SE2Vesper.Loader.dll   the entry (-plugins: or DEV_PLUGINS): loads SE2Vesper.dll inside a try/catch
     SE2Vesper.dll          the plugin; 0Harmony.dll next to it
+    Vesper.Companion.dll   Vesper herself (she runs inside the plugin), with Vesper.Voice.dll, NAudio and sherpa-onnx
     VesperHolo/            the Vesper Holo Table block (a content project the plugin adds at startup)
 
 Where they are: the release zip's folder (``launch.cmd`` starts the game with them), or ``SE2Vesper/bin/Deploy`` in a
@@ -12,7 +13,8 @@ source checkout (``SE2Vesper/run-game.ps1``, ``vesper link install``); ``SE2_VES
 
 Files the running plugin writes (``paths.link_dir()``, ``%APPDATA%/SpaceEngineers2/Vesper``, the folder every
 prototype logs to): ``Vesper_<time>_<pid>.log`` (one per game process), ``status.json``, ``features.json``, and the
-switches read at game start: ``disabled`` (kill switch), ``autoload`` (testing), ``no-holo-block``.
+switches read at game start: ``disabled`` (kill switch), ``autoload`` (testing), ``no-holo-block``, ``no-companion``
+(Vesper herself stays off), and ``Vesper.url`` (her settings page, while she runs).
 
 Loading: the game loads the plugins in the first ``-plugins:`` launch argument (``launch.cmd``, the SE2 Launcher,
 the Prototype Hub) and in ``DEV_PLUGINS`` of ``Game2/SpaceEngineers2.runtimeconfig.json``
@@ -40,7 +42,11 @@ from ..game.running import game_pids
 
 ENTRY_DLL = "SE2Vesper.Loader.dll"
 PLUGIN_DLL = "SE2Vesper.dll"
-PLUGIN_FILES = (ENTRY_DLL, PLUGIN_DLL, "0Harmony.dll")
+# Vesper herself runs inside the plugin: her assemblies, NAudio (sound) and sherpa-onnx (speech, with its natives)
+# deploy next to it. Without them the link still loads and she stays off.
+COMPANION_FILES = ("Vesper.Companion.dll", "Vesper.Voice.dll", "NAudio.Core.dll", "NAudio.Wasapi.dll",
+                   "System.Numerics.Tensors.dll", "sherpa-onnx.dll", "sherpa-onnx-c-api.dll", "onnxruntime.dll")
+PLUGIN_FILES = (ENTRY_DLL, PLUGIN_DLL, "0Harmony.dll") + COMPANION_FILES
 PDB_FILES = ("SE2Vesper.pdb", "SE2Vesper.Loader.pdb")
 HOLO_PROJECT = "VesperHolo"  # SE2Vesper/content/VesperHolo: the Vesper Holo Table block
 RUNTIMECONFIG = "SpaceEngineers2.runtimeconfig.json"

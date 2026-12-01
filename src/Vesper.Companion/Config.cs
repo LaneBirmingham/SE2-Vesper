@@ -67,6 +67,20 @@ public sealed class Config
     public int JobTimeoutS { get; set; } = 1800;
     // HUD: seconds it stays up after the last activity (talking, a reply, a job change).
     public double HudLingerS { get; set; } = 12.0;
+    // Inside the game plugin. False: she stays off in game (run her with `vesper companion run` instead).
+    public bool InGame { get; set; } = true;
+    // Where her jobs run (a folder with AGENTS.md and the se2-vesper skill); empty: found (JobSetup).
+    public string JobsWorkspace { get; set; } = "";
+    // vesper.exe for her jobs, or the folder holding it; empty: found (JobSetup).
+    public string VesperCli { get; set; } = "";
+    // Her settings page on 127.0.0.1; when the port is taken, the next free one.
+    public int PagePort { get; set; } = DefaultPagePort;
+
+    public const int DefaultPagePort = 41987;
+
+    /// <summary>Held while this process rewrites the settings file (her live settings and the settings page both
+    /// read, change and write it).</summary>
+    internal static readonly object FileGate = new();
 
     public Config Clone()
     {
@@ -120,7 +134,8 @@ public sealed class Config
         ["voice_muted"] = VoiceMuted, ["paused"] = Paused, ["agent"] = Agent, ["agent_model"] = AgentModel,
         ["agent_effort"] = AgentEffort, ["agent_builtin_tools"] = Strs(AgentBuiltinTools),
         ["agent_tools"] = Strs(AgentTools), ["max_jobs"] = MaxJobs, ["job_timeout_s"] = JobTimeoutS,
-        ["hud_linger_s"] = HudLingerS,
+        ["hud_linger_s"] = HudLingerS, ["in_game"] = InGame, ["jobs_workspace"] = JobsWorkspace,
+        ["vesper_cli"] = VesperCli, ["page_port"] = PagePort,
     };
 
     static JsonArray Strs(List<string> l) => new(l.Select(s => (JsonNode?)s).ToArray());
@@ -162,6 +177,10 @@ public sealed class Config
                 case "max_jobs": MaxJobs = (int)Py.Float(v); break;
                 case "job_timeout_s": JobTimeoutS = (int)Py.Float(v); break;
                 case "hud_linger_s": HudLingerS = Py.Float(v); break;
+                case "in_game": InGame = Py.Truthy(v); break;
+                case "jobs_workspace": JobsWorkspace = Text(v) ?? JobsWorkspace; break;
+                case "vesper_cli": VesperCli = Text(v) ?? VesperCli; break;
+                case "page_port": PagePort = (int)Py.Float(v); break;
                 default: return false;
             }
         }
@@ -287,25 +306,64 @@ public sealed class Config
     public static string SaveLive(IEnumerable<KeyValuePair<string, JsonNode?>> changes, string? path = null)
     {
         var p = path ?? CompanionPaths.Default().ConfigFile;
-        JsonObject raw = [];
-        if (File.Exists(p))
+        lock (FileGate)
         {
-            try
+            JsonObject raw = [];
+            if (File.Exists(p))
             {
-                raw = PyJson.Parse(TextFiles.Read(p)) as JsonObject ?? [];
+                try
+                {
+                    raw = PyJson.Parse(TextFiles.Read(p)) as JsonObject ?? [];
+                }
+                catch (JsonException)
+                {
+                    raw = [];
+                }
             }
-            catch (JsonException)
-            {
-                raw = [];
-            }
+            foreach (var (k, v) in ClampLive(changes))
+                raw[k] = v?.DeepClone();
+            WriteRaw(raw, p);
         }
-        foreach (var (k, v) in ClampLive(changes))
-            raw[k] = v?.DeepClone();
+        return p;
+    }
+
+    /// <summary>Changes settings by their file key in the settings file and keeps every other key there (unknown
+    /// ones too), as <see cref="SaveLive"/> does for the live ones. Values are taken as <see cref="Set"/> takes them;
+    /// check them first.</summary>
+    public static string SaveKeys(IEnumerable<KeyValuePair<string, JsonNode?>> changes, string? path = null)
+    {
+        var p = path ?? CompanionPaths.Default().ConfigFile;
+        lock (FileGate)
+        {
+            JsonObject raw = [];
+            if (File.Exists(p))
+            {
+                try
+                {
+                    raw = PyJson.Parse(TextFiles.Read(p)) as JsonObject ?? [];
+                }
+                catch (JsonException)
+                {
+                    raw = [];
+                }
+            }
+            var known = new Config().ToJson();
+            foreach (var (k, v) in changes)
+            {
+                if (!known.ContainsKey(k)) throw new ArgumentException($"unknown setting {Py.Repr(k)}");
+                raw[k] = v?.DeepClone();
+            }
+            WriteRaw(raw, p);
+        }
+        return p;
+    }
+
+    static void WriteRaw(JsonObject raw, string p)
+    {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(p))!);
         var tmp = Path.ChangeExtension(p, ".json.tmp");
         TextFiles.Write(tmp, PyJson.Dumps(raw, indent: 2) + "\n");
         File.Move(tmp, p, overwrite: true);
-        return p;
     }
 
     /// <summary>The value of a live setting now (for "changed?" checks), by its file key.</summary>
