@@ -72,11 +72,11 @@ def cmd_setup(args, out) -> None:
             setattr(cfg, name, v.strip())
     if args.key_file is not None:
         key = Path(args.key_file).read_text(encoding="utf-8").strip() if args.key_file else ""
-        store_api_key(key)
+        store_api_key(key, cfg.api_base)
         print(f"API key for {cfg.api_base} " + ("stored in the Windows credential store" if key else "removed"))
     elif args.key:
         import getpass
-        store_api_key(getpass.getpass(f"API key for {cfg.api_base}: "))
+        store_api_key(getpass.getpass(f"API key for {cfg.api_base}: "), cfg.api_base)
         print(f"API key for {cfg.api_base} stored in the Windows credential store")
     for name in keys:
         if v := getattr(args, name):

@@ -166,6 +166,10 @@ class ClaudeBrain:
         self._on_tool: ToolNoteFn | None = None
         self._lock = asyncio.Lock()
         self._refresh: asyncio.Task | None = None
+        self._closed = False
+        pid = os.getpid()  # per process: `vesper companion ask` may run next to the companion
+        self._prompt_file = self._dir / f"persona-{pid}.md"
+        self._mcp_file = self._dir / f"mcp-{pid}.json"
         self.label = f"Claude Code ({model or 'its default model'})"
 
     def _tool_called(self, name: str, args: dict) -> None:
@@ -176,8 +180,8 @@ class ClaudeBrain:
         """Files for the prompt and the MCP config keep the command line plain (an npm install runs claude.cmd
         through cmd.exe, which would cut a multi-line argument)."""
         cmd = [*self._exe, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-               "--include-partial-messages", "--system-prompt-file", str(self._dir / "persona.md"), "--tools", "",
-               "--strict-mcp-config", "--mcp-config", str(self._dir / "mcp.json"),
+               "--include-partial-messages", "--system-prompt-file", str(self._prompt_file), "--tools", "",
+               "--strict-mcp-config", "--mcp-config", str(self._mcp_file),
                "--allowedTools", f"mcp__{SERVER}", "--permission-mode", "dontAsk",
                "--setting-sources", "project", "--no-session-persistence", "--disable-slash-commands"]
         if self._model:
@@ -194,11 +198,11 @@ class ClaudeBrain:
             raise BrainUnavailable("Claude Code is not signed in: run `claude` once and log in, or give her an "
                                    "OpenAI-compatible endpoint: `vesper companion setup --mode api --key`")
         self._dir.mkdir(parents=True, exist_ok=True)
-        (self._dir / "persona.md").write_text(PERSONA + FRAME, encoding="utf-8")
+        self._prompt_file.write_text(PERSONA + FRAME, encoding="utf-8")
         url = await self._server.start()
         cfg = {"mcpServers": {SERVER: {"type": "http", "url": url,
                                        "headers": {"Authorization": f"Bearer {self._server.token}"}}}}
-        (self._dir / "mcp.json").write_text(json.dumps(cfg, indent=1), encoding="utf-8")
+        self._mcp_file.write_text(json.dumps(cfg, indent=1), encoding="utf-8")
         await self._spawn()
 
     async def _signed_out(self) -> bool:
@@ -208,7 +212,11 @@ class ClaudeBrain:
         try:
             p = await asyncio.create_subprocess_exec(*self._exe, "auth", "status", stdout=asyncio.subprocess.PIPE,
                                                      stderr=asyncio.subprocess.DEVNULL)
-            out, _ = await asyncio.wait_for(p.communicate(), 20)
+            try:
+                out, _ = await asyncio.wait_for(p.communicate(), 20)
+            except TimeoutError:
+                await _kill_tree(p)
+                return False
             return json.loads(out).get("loggedIn") is False
         except Exception:  # noqa: BLE001 - an older Claude Code, a slow start: let the session tell
             return False
@@ -228,12 +236,17 @@ class ClaudeBrain:
     async def _stop_session(self) -> None:
         p, self._proc = self._proc, None
         if p is not None and p.returncode is None:
+            ended = False
             try:
                 assert p.stdin is not None
                 p.stdin.close()
                 await asyncio.wait_for(p.wait(), 3)
+                ended = True
             except (TimeoutError, OSError, AssertionError):
-                await _kill_tree(p)
+                pass
+            finally:
+                if not ended:  # also when cancelled midway: never leave the session running
+                    await asyncio.shield(_kill_tree(p))
         if self._stderr is not None:
             self._stderr.close()
             self._stderr = None
@@ -250,6 +263,8 @@ class ClaudeBrain:
 
     async def turn(self, text: str, on_text: TextFn, on_tool: ToolNoteFn) -> str:
         async with self._lock:
+            if self._closed:
+                raise RuntimeError("Vesper's chat is shut down")
             if self._proc is None or self._proc.returncode is not None or self._turns >= self._max_turns:
                 await self._spawn()  # gone, or due for renewal and the background renewal has not run yet
             snap = await self._snapshot()
@@ -285,7 +300,7 @@ class ClaudeBrain:
 
     async def _renew(self) -> None:
         async with self._lock:
-            if self._turns >= self._max_turns:
+            if self._turns >= self._max_turns and not self._closed:
                 await self._spawn()
 
     async def _read_turn(self, on_text: TextFn) -> str:
@@ -333,10 +348,18 @@ class ClaudeBrain:
             return "no log"
 
     async def close(self) -> None:
-        if self._refresh is not None:
+        """Ends the session (a turn in progress then fails at once) and the tool server; no turn starts after."""
+        self._closed = True
+        if self._refresh is not None and not self._refresh.done():
             self._refresh.cancel()
+            try:
+                await self._refresh
+            except BaseException:  # noqa: BLE001 - cancelled or failed: either way it is over
+                pass
         await self._stop_session()
         await self._server.close()
+        for f in (self._prompt_file, self._mcp_file):
+            f.unlink(missing_ok=True)
 
 
 async def _kill_tree(p: asyncio.subprocess.Process) -> None:

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 KEYRING_SERVICE = "se2-vesper"
-KEYRING_API = "chat-api"  # the key of the OpenAI-compatible endpoint ("api" chat)
+KEYRING_API = "chat-api"  # + ":<host>": an OpenAI-compatible endpoint's key, kept per host
 KEYRING_LEGACY = "deepseek"  # where 0.1 kept it (still read)
 LEGACY_KEY_ENV = "DEEPSEEK_API_KEY"
 
@@ -118,14 +118,16 @@ class Config:
         return p
 
     def api_key(self) -> str | None:
-        """The endpoint's key: the environment variable, else the credential store. 0.1's DeepSeek key (its
-        credential entry, DEEPSEEK_API_KEY) counts only while the endpoint is DeepSeek's: never sent anywhere else."""
+        """The endpoint's key: the environment variable, else the credential store's key for this endpoint's host.
+        A key stored for one host is never sent to another; 0.1's DeepSeek key (its credential entry,
+        DEEPSEEK_API_KEY) counts only while the endpoint is DeepSeek's."""
         if self.api_key_env and (k := os.environ.get(self.api_key_env)):
             return k
-        deepseek = "deepseek.com" in self.api_base.lower()
+        deepseek = is_deepseek(self.api_base)
         try:
             import keyring
-            for user in (KEYRING_API, KEYRING_LEGACY) if deepseek else (KEYRING_API,):
+            users = (key_user(self.api_base), KEYRING_LEGACY) if deepseek else (key_user(self.api_base),)
+            for user in users:
                 if k := keyring.get_password(KEYRING_SERVICE, user):
                     return k
         except Exception:
@@ -203,14 +205,31 @@ def save_live(changes: dict[str, Any], path: Path | None = None) -> Path:
     return p
 
 
-def store_api_key(key: str) -> None:
-    """Keeps the endpoint's key in the Windows Credential Manager (never in a file); an empty key removes it."""
+def _host(url: str) -> str:
+    from urllib.parse import urlparse
+    return (urlparse(url).hostname or "").lower()
+
+
+def is_deepseek(url: str) -> bool:
+    host = _host(url)
+    return host == "deepseek.com" or host.endswith(".deepseek.com")
+
+
+def key_user(api_base: str) -> str:
+    """The credential entry of an endpoint's key: one per host."""
+    return f"{KEYRING_API}:{_host(api_base) or api_base}"
+
+
+def store_api_key(key: str, api_base: str) -> None:
+    """Keeps the key of the endpoint at ``api_base`` in the Windows Credential Manager (never in a file), for that
+    host only; an empty key removes it."""
     import keyring
     from keyring.errors import PasswordDeleteError
     key = key.strip()
     if key:
-        keyring.set_password(KEYRING_SERVICE, KEYRING_API, key)
-    for user in ((KEYRING_LEGACY,) if key else (KEYRING_API, KEYRING_LEGACY)):
+        keyring.set_password(KEYRING_SERVICE, key_user(api_base), key)
+    stale = [KEYRING_LEGACY] if is_deepseek(api_base) else []  # replaced by the new entry
+    for user in stale if key else [key_user(api_base), *stale]:
         try:
             keyring.delete_password(KEYRING_SERVICE, user)
         except PasswordDeleteError:

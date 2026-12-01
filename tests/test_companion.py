@@ -237,8 +237,20 @@ def test_claude_brain_streams_and_runs_tools_through_its_mcp_server(tmp_path):
     assert replies[0] == "On it. Job 7 is on it." and started == ["Orbit Plan"] and tools == ["start_job"]
     assert replies[1] == "Snapshot says: missions flying: none"
     assert replies[2] == "Turn 3." and replies[3] == "Recap: yes" and replies[4] == "Turn 2."
-    mcp = json.loads((tmp_path / "mcp.json").read_text())["mcpServers"]["vesper"]
-    assert mcp["url"].startswith("http://127.0.0.1:") and mcp["headers"]["Authorization"].startswith("Bearer ")
+    assert not list(tmp_path.glob("mcp-*.json"))  # its own files go with it
+
+
+def test_claude_brain_session_files_are_per_process(tmp_path):
+    import os
+
+    from se2_vesper.companion.claude_brain import ClaudeBrain
+
+    async def snapshot() -> str:
+        return ""
+
+    cmd = ClaudeBrain("claude", "", "", {}, snapshot, workdir=tmp_path).command()
+    assert cmd[cmd.index("--mcp-config") + 1].endswith(f"mcp-{os.getpid()}.json")
+    assert cmd[cmd.index("--system-prompt-file") + 1].endswith(f"persona-{os.getpid()}.md")
 
 
 def test_api_brain_splits_side_by_side_calls_without_an_index():
@@ -280,9 +292,13 @@ def test_old_deepseek_key_never_goes_to_another_endpoint(monkeypatch):
     monkeypatch.delenv("VESPER_API_KEY", raising=False)
     monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-env")
     assert Config().api_key() == "sk-old"
-    assert Config(api_base="https://openrouter.ai/api/v1").api_key() is None
-    store[("se2-vesper", "chat-api")] = "sk-new"
-    assert Config(api_base="https://openrouter.ai/api/v1").api_key() == "sk-new"
+    openrouter = Config(api_base="https://openrouter.ai/api/v1")
+    assert openrouter.api_key() is None
+    assert Config(api_base="https://deepseek.com.example.net/v1").api_key() is None  # not DeepSeek's host
+    # keys are kept per host: one stored for OpenRouter is not sent to OpenAI
+    store[("se2-vesper", "chat-api:openrouter.ai")] = "sk-or"
+    assert openrouter.api_key() == "sk-or"
+    assert Config(api_base="https://api.openai.com/v1").api_key() is None
 
 
 def test_local_endpoints_need_no_key():

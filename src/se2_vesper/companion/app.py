@@ -748,6 +748,8 @@ class Companion:
                 self.keys.stop()
             if self.mic:
                 self.mic.close()
+            for t in list(talks):
+                t.cancel()
             for j in self.jobs.active():
                 await self.jobs.cancel(j.id)
             self.hud.stop()
