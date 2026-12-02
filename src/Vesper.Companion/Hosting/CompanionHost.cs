@@ -463,7 +463,7 @@ public sealed class CompanionHost : IAsyncDisposable
         lock (_cacheGate) _claude = (Py.Now(), path, signedIn, null);
     }
 
-    /// <summary><c>claude auth status</c> (JSON with <c>loggedIn</c>), as setup.ps1 asked it.</summary>
+    /// <summary><c>claude auth status</c> (JSON with <c>loggedIn</c>).</summary>
     async Task<bool?> AuthStatusAsync(string exe, CancellationToken ct)
     {
         var psi = new ProcessStartInfo(exe)

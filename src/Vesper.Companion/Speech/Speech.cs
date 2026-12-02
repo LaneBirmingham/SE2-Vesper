@@ -2,7 +2,7 @@ namespace Vesper.Companion.Speech;
 
 // The contract between the companion (Vesper.Companion, plain logic) and the speech engines (Vesper.Voice: NAudio,
 // sherpa-onnx). The companion only sees these; tests use fakes.
-// Change these only together with both sides (docs/csharp-port.md).
+// Change these only together with both sides.
 
 /// <summary>Where a model is on its way to ready, for the HUD and the settings page.</summary>
 /// <param name="Model">"speech to text" or "voice".</param>
