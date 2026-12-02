@@ -16,6 +16,12 @@ public sealed class GameChatLine : ITypingLine
     public const int WmKeyDown = 0x0100, WmKeyUp = 0x0101, WmChar = 0x0102, WmActivate = 0x0006, WmKillFocus = 0x0008;
     const int VkControl = 0x11, VkMenu = 0x12;
 
+    /// <summary>A chat key press stamped less than this after the line opened is the press that opened it. The
+    /// message time and <see cref="Environment.TickCount"/> move in ~16 ms ticks, so when the game's window thread
+    /// is slower than her key poll the opening press can carry the very tick the line opened on; it closed the line
+    /// at once (about one open in three in game). Nobody presses the key again that fast.</summary>
+    const int OpeningPressMs = 60;
+
     static GameChatLine? _open;
 
     readonly Action<string, string> _onEvent;
@@ -61,8 +67,42 @@ public sealed class GameChatLine : ITypingLine
     {
         if (_done) return;
         _done = true;
-        Interlocked.CompareExchange(ref _open, null, this);
+        if (Interlocked.CompareExchange(ref _open, null, this) == this)
+            _hideHeld = true;
         if (kind is not null) Emit(kind, _editor.Text);
+    }
+
+    // The game's keyboard after the line closes: the keys still held then (the Enter or Esc that closed it) stay
+    // hidden from the game until they are released. Only the game's keyboard update touches _hidden.
+    static volatile bool _hideHeld;
+    static List<object>? _hidden;
+
+    /// <summary>Whether <see cref="FilterKeyboard"/> has anything to do (one read per frame while the line is shut).</summary>
+    public static bool FiltersKeyboard => Open is not null || _hideHeld || _hidden is not null;
+
+    /// <summary>
+    /// The keys the game's keyboard reads as held this frame (DirectInput's pressed keys, edited in place): none while
+    /// the line is open, so W does not fly the ship while "what" is typed. When it closes, the keys held at that
+    /// moment stay hidden until each is released: the Esc that cancels the line would otherwise open the game's menu a
+    /// frame later, and a key held through the typing would start acting on its own.
+    /// </summary>
+    public static void FilterKeyboard(System.Collections.IList pressed)
+    {
+        if (Open is not null)
+        {
+            pressed.Clear();
+            return;
+        }
+        if (_hideHeld)
+        {
+            _hideHeld = false;
+            _hidden = [.. pressed.Cast<object>()];
+        }
+        if (_hidden is null) return;
+        _hidden.RemoveAll(k => !pressed.Contains(k)); // released: the game may see it again
+        foreach (var k in _hidden)
+            pressed.Remove(k);
+        if (_hidden.Count == 0) _hidden = null;
     }
 
     void Emit(string kind, string text)
@@ -93,7 +133,7 @@ public sealed class GameChatLine : ITypingLine
                 var vk = (int)(wParam & 0xFF);
                 var repeat = (lParam & (1L << 30)) != 0;
                 // the press that opened the line (sent before it opened, or its auto-repeat) does not close it
-                if (vk == _closeVk && (repeat || time - _openedAt < 0)) return true;
+                if (vk == _closeVk && (repeat || time - _openedAt < OpeningPressMs)) return true;
                 var alt = _keyHeld(VkMenu);
                 var ctrl = _keyHeld(VkControl) && !alt; // Ctrl+Alt is AltGr: its characters come as WM_CHAR
                 var r = _editor.Key(vk, "", ctrl);

@@ -130,11 +130,11 @@ public sealed class VesperHudScreen : ScreenView
 
     private readonly Border _panel;
     private readonly StackPanel _body;
-    private readonly TextBlock _name, _state, _heard, _reply, _note, _hint, _badge;
+    private readonly TextBlock _name, _stateIcon, _state, _heard, _reply, _note, _hint, _badge;
     private readonly StackPanel _jobs;
     private readonly Border _full;
     private readonly StackPanel _fullLines;
-    private readonly TextBlock _fullState, _fullHint;
+    private readonly TextBlock _fullStateIcon, _fullState, _fullHint;
     private readonly Canvas _avatar;
     private readonly RotateTransform _ringA = new(), _ringB = new(), _ringC = new();
     private readonly ScaleTransform _coreScale = new();
@@ -220,7 +220,7 @@ public sealed class VesperHudScreen : ScreenView
         _name.Text = "VESPER";
         _name.FontWeight = FontWeight.SemiBold;
         _name.LetterSpacing = 3;
-        _state = T(13, Dim, mono: true);
+        (_stateIcon, _state, var stateRow) = StateLabel();
         _badge = T(13, Amber, mono: true);
         var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { _name, bars } };
         var header = new StackPanel
@@ -230,7 +230,7 @@ public sealed class VesperHudScreen : ScreenView
             Children =
             {
                 _avatar,
-                new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2, Children = { titleRow, _state, _badge } },
+                new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2, Children = { titleRow, stateRow, _badge } },
             },
         };
 
@@ -241,8 +241,9 @@ public sealed class VesperHudScreen : ScreenView
         _reply.MaxHeight = 170;
         _note = T(12, Amber, mono: true);
         _jobs = new StackPanel { Spacing = 4 };
-        _hint = T(11, Dim, mono: true);
+        _hint = T(11, Dim, wrap: true, mono: true); // long key names wrap instead of losing the last keys
         _hint.HorizontalAlignment = HorizontalAlignment.Right;
+        _hint.TextAlignment = TextAlignment.Right;
 
         _body = new StackPanel { Spacing = 6, Children = { _heard, _reply, _note, _jobs, _hint } };
         _panel = new Border
@@ -267,12 +268,12 @@ public sealed class VesperHudScreen : ScreenView
         fullTitle.Text = "VESPER";
         fullTitle.FontWeight = FontWeight.SemiBold;
         fullTitle.LetterSpacing = 3;
-        _fullState = T(13, Dim, mono: true);
-        _fullState.VerticalAlignment = VerticalAlignment.Center;
+        (_fullStateIcon, _fullState, var fullStateRow) = StateLabel();
+        fullStateRow.VerticalAlignment = VerticalAlignment.Center;
         _fullHint = T(12, Dim, mono: true);
         _fullHint.VerticalAlignment = VerticalAlignment.Center;
         var fullHeader = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 0, 0, 10) };
-        var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Children = { fullTitle, _fullState } };
+        var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Children = { fullTitle, fullStateRow } };
         DockPanel.SetDock(left, Dock.Left);
         DockPanel.SetDock(_fullHint, Dock.Right);
         fullHeader.Children.Add(left);
@@ -288,7 +289,7 @@ public sealed class VesperHudScreen : ScreenView
             IsHitTestVisible = false,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Stretch,
-            Margin = new Thickness(40, 70, 40, 110),
+            Margin = new Thickness(40, 70, 40, 215), // clear of the game's control hints over the hotbar
             MaxWidth = 1100,
             Padding = new Thickness(22, 16, 22, 18),
             Background = B(Color.Parse("#FF001C2A"), 0.88),
@@ -303,23 +304,46 @@ public sealed class VesperHudScreen : ScreenView
             vm.View = this;
     }
 
-    private static (string Text, Color Color) StateOf(string mode) => mode switch
+    // The game's RobotoMono has no geometric shapes or block elements (●, ◌, ◆, ▌ draw as nothing) and its NotoSans
+    // italic face has none either (a box); NotoSans regular has them all. So a state's icon is its own text in the
+    // default font beside the mono word, and the typed line is drawn upright.
+    private static (string Icon, string Word, Color Color) StateOf(string mode) => mode switch
     {
-        "listening" => ("● LISTENING", Red),
-        "transcribing" => ("◌ HEARING YOU", Amber),
-        "typing" => ("▌ TYPING", Amber),
-        "thinking" => ("◌ THINKING", Violet),
-        "speaking" => ("◆ SPEAKING", Cyan),
-        _ => ("ONLINE", Dim),
+        "listening" => ("●", "LISTENING", Red),
+        "transcribing" => ("◌", "HEARING YOU", Amber),
+        "typing" => ("▌", "TYPING", Amber),
+        "thinking" => ("◌", "THINKING", Violet),
+        "speaking" => ("◆", "SPEAKING", Cyan),
+        _ => ("", "ONLINE", Dim),
     };
+
+    private static (TextBlock Icon, TextBlock Word, StackPanel Row) StateLabel()
+    {
+        var icon = T(13, Dim);
+        var word = T(13, Dim, mono: true);
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        word.VerticalAlignment = VerticalAlignment.Center;
+        return (icon, word, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { icon, word } });
+    }
+
+    private static void ShowState(TextBlock icon, TextBlock word, string mode)
+    {
+        var (i, w, c) = StateOf(mode);
+        icon.Text = i;
+        icon.IsVisible = i.Length > 0;
+        icon.Foreground = B(c);
+        word.Text = w;
+        word.Foreground = B(c);
+    }
+
+    /// <summary>The caret the companion puts after the line being typed (HudState's heard while typing).</summary>
+    private const char TypingCaret = '▌';
 
     private static string Elapsed(double s) => s < 60 ? $"{s:0}s" : $"{(int)(s / 60)}m{(int)(s % 60):00}s";
 
     private void RebuildFull(HudModel m)
     {
-        var (st, sc) = StateOf(m.Mode);
-        _fullState.Text = st;
-        _fullState.Foreground = B(sc);
+        ShowState(_fullStateIcon, _fullState, m.Mode);
         _fullHint.Text = m.Hint;
         _fullLines.Children.Clear();
         if (m.Transcript.Count == 0)
@@ -356,13 +380,12 @@ public sealed class VesperHudScreen : ScreenView
             RebuildFull(m);
             return;
         }
-        var (st, sc) = StateOf(m.Mode);
-        _state.Text = st;
-        _state.Foreground = B(sc);
+        ShowState(_stateIcon, _state, m.Mode);
         int running = m.Jobs.Count(j => j.State is "running" or "queued");
         _badge.Text = running == 0 ? "" : running == 1 ? "1 JOB RUNNING" : $"{running} JOBS RUNNING";
         _badge.IsVisible = running > 0;
         _heard.Text = m.Heard.Length == 0 ? "" : $"“{m.Heard}”";
+        _heard.FontStyle = m.Heard.EndsWith(TypingCaret) ? FontStyle.Normal : FontStyle.Italic;
         _heard.IsVisible = m.Expanded && m.Heard.Length > 0;
         _reply.Text = m.Reply;
         _reply.IsVisible = m.Expanded && m.Reply.Length > 0;

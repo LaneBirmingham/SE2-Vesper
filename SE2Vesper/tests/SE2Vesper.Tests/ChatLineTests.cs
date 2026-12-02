@@ -88,13 +88,42 @@ public class ChatLineTests
         var r = new Rig();
         var before = Environment.TickCount - 50;
         r.Line.Start();
+        var opened = Environment.TickCount;
         Assert.True(r.Key(PageUp, time: before)); // the opening press, handled after the line opened
+        Assert.True(r.Key(PageUp, time: opened)); // stamped with the tick the line opened on (one open in three in game)
         Assert.True(r.Key(PageUp, lParam: Repeat)); // its auto-repeat
         Assert.Empty(r.Events);
         Assert.Same(r.Line, GameChatLine.Open);
-        Assert.True(r.Key(PageUp));
+        Assert.True(r.Key(PageUp, time: Environment.TickCount + 200));
         Assert.Equal(("cancel", ""), r.Events[^1]);
         Assert.Null(GameChatLine.Open);
+    }
+
+    [Fact]
+    public void The_games_keyboard_reads_nothing_while_open_and_not_the_closing_key_till_it_is_released()
+    {
+        const string W = "W", Escape = "Escape", S = "S"; // DirectInput's pressed keys, as the game's list holds them
+        static List<object> Frame(params object[] keys)
+        {
+            var l = new List<object>(keys);
+            GameChatLine.FilterKeyboard(l);
+            return l;
+        }
+
+        Frame(); // whatever an earlier test left
+        Assert.Equal([W], Frame(W)); // closed: the game's keys as they are
+        var r = new Rig();
+        r.Line.Start();
+        Assert.True(GameChatLine.FiltersKeyboard);
+        Assert.Empty(Frame(W)); // held through the typing
+        r.Key(Esc);
+        Assert.Null(GameChatLine.Open);
+        Assert.Empty(Frame(Escape, W)); // the Esc that cancelled is still down (it would open the game's menu), and W
+        Assert.Equal([S], Frame(Escape, W, S)); // a fresh press counts
+        Assert.Equal([S], Frame(W, S)); // Esc let go; W, held since before, stays hidden
+        Assert.Equal([S], Frame(S)); // W let go
+        Assert.False(GameChatLine.FiltersKeyboard);
+        Assert.Equal([W, S], Frame(W, S)); // pressed again: the game's
     }
 
     [Fact]

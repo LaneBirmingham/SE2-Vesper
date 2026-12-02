@@ -57,8 +57,8 @@ public sealed class HudState
                 ["elapsed"] = j["elapsed"]?.DeepClone(),
             }).ToArray()),
             ["hint"] = typing
-                ? "typing to Vesper  \u00B7  Enter send  \u00B7  Esc cancel  \u00B7  Ctrl+V paste"
-                : $"hold {PttKey} to talk  \u00B7  {ChatKey} type  \u00B7  {ReadKey} full text  \u00B7  {SkipKey} skip",
+                ? "Enter send \u00B7 Esc cancel \u00B7 Ctrl+V paste" // the state already says TYPING
+                : $"hold {PttKey} talk \u00B7 {ChatKey} type \u00B7 {ReadKey} full text \u00B7 {SkipKey} skip", // one HUD line with the default keys
             ["time"] = Py.Round(t, 2),
         };
         if (Full)

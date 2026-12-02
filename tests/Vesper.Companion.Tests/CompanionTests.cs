@@ -49,7 +49,7 @@ public class SituationTests
         var link = new FakeLink((m, _) => m == "grid.info" ? throw new LinkException("skip") : JsonNode.Parse(answers[m]));
         var text = await Situation.DescribeAsync(link);
         Assert.Contains("each scans 20 km", text);
-        Assert.Contains("'Near' 0.5 km from the table;", text);
+        Assert.Contains("'Near' 500 m from the table;", text);
         Assert.Contains("'Far' 30.0 km from the table (beyond its scan)", text);
         Assert.Contains("(known by antenna)", text);
         Assert.Contains("rock-2 asteroid [40000, 0, 0] 300 0 (charted earlier, out of scan now)", text);
@@ -74,6 +74,9 @@ public class SituationTests
         Assert.Contains("1 holo table(s) scanning 20 km each", line);
         Assert.Contains("the player is 25.0 km from the nearest table (OUTSIDE every scan", line);
         Assert.Contains("rock-1 4.2 km (scan), rock-9 31.0 km (charted)", line);
+        var close = JsonNode.Parse("""{"asteroids": [{"id": "rock-3", "kind": "Asteroid", "surface_distance": 31.6, "known_by": "scan"}]}""");
+        Assert.Contains("rock-3 32 m (scan)", Situation.Knowing(world, holo, close)); // not "0.0 km": she said "about 0 km"
+        Assert.Equal("1.0 km", Situation.Distance(999.6));
         Assert.Contains("7 charted this session", line);
         Assert.Contains("unknown, not empty", line);
         Assert.Contains("no holo table: nothing is scanned", Situation.Knowing(world, JsonNode.Parse("""{"tables": []}"""), JsonNode.Parse("""{"asteroids": []}""")));

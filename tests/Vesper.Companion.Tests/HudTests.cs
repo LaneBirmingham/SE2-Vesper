@@ -60,7 +60,7 @@ public class HudTests
         Assert.Equal("typing", (string)p["mode"]!);
         Assert.True((bool)p["expanded"]!);
         Assert.Equal("orbit the" + Cursor, (string)p["heard"]!);
-        Assert.StartsWith("typing to Vesper", (string)p["hint"]!);
+        Assert.StartsWith("Enter send", (string)p["hint"]!);
         Assert.Contains("Esc cancel", (string)p["hint"]!);
         s.Mode = "speaking"; // she keeps talking while you type
         Assert.Equal("speaking", (string)s.Payload()["mode"]!);

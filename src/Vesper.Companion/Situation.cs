@@ -58,6 +58,11 @@ public static class Situation
 
     /// <summary>One line on what she knows right now: her scan, where the player is in it, the nearest known
     /// rocks.</summary>
+    /// <summary>A distance as she should read it: metres under a kilometre ("0.0 km" for a rock 30 m off came out
+    /// as "about 0 km"), kilometres with one decimal past that.</summary>
+    public static string Distance(double metres) =>
+        metres < 999.5 ? $"{Py.F(metres)} m" : $"{Py.F(metres / 1000, 1)} km";
+
     public static string Knowing(JsonNode? w, JsonNode? h, JsonNode? a)
     {
         var scan = Py.Truthy(a.Get("scan")) ? a.Get("scan") : new JsonObject();
@@ -70,7 +75,7 @@ public static class Situation
             if (Py.Truthy(w.Get("player_position")))
             {
                 var d = tops.Min(t => Dist(w.Get("player_position"), t));
-                parts.Add($"the player is {Py.F(d / 1000, 1)} km from the nearest table ("
+                parts.Add($"the player is {Distance(d)} from the nearest table ("
                           + (d <= rng ? "inside its scan" : "OUTSIDE every scan: blind to rocks around them") + ")");
             }
         }
@@ -82,7 +87,7 @@ public static class Situation
         var rocks = bodies.Where(r => Py.Str(r.Get("kind")).ToLowerInvariant() == "asteroid").ToList();
         parts.Add(rocks.Count > 0
             ? "nearest known asteroids to the player: " + string.Join(", ", rocks.Select(r =>
-                $"{Py.Str(r.Get("id"))} {Py.F(r.GetNum("surface_distance") / 1000, 1)} km ({Py.Str(r.Get("known_by"))})"))
+                $"{Py.Str(r.Get("id"))} {Distance(r.GetNum("surface_distance"))} ({Py.Str(r.Get("known_by"))})"))
             : "no asteroids known");
         parts.Add($"{(long)(Py.Truthy(scan.Get("charted")) ? Py.Float(scan.Get("charted")) : 0)} charted this session");
         var planets = bodies.Where(r => Py.Str(r.Get("kind")).ToLowerInvariant() == "planet")
@@ -182,7 +187,7 @@ public static class Situation
                 {
                     if (!Py.Truthy(p)) return "";
                     var d = tops.Min(t => Dist(p, t));
-                    return $"{Py.F(d / 1000, 1)} km from the table" + (d > 20000 ? " (beyond its scan)" : "");
+                    return $"{Distance(d)} from the table" + (d > 20000 ? " (beyond its scan)" : "");
                 }
                 var dists = grids.Select(x => $"{Py.Repr(x.Get("name"))} {ToTable(x.Get("position"))}")
                     .Concat(rocks.Select(r => $"{Py.Str(r.Get("id"))} {ToTable(r.Get("center"))}")).ToList();

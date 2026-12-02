@@ -15,7 +15,7 @@ namespace SE2Vesper.Game;
 /// <item><c>KeyboardDevice.Update(KeyboardState device)</c>: the game's keyboard state, read from DirectInput each
 /// frame (VRage.Platform.Windows).</item>
 /// </list>
-/// Both cost one static read while the line is closed.
+/// Both cost a static read or two while the line is closed.
 /// </summary>
 internal static class ChatInput
 {
@@ -54,14 +54,16 @@ internal static class ChatInput
     }
 
     /// <summary>Harmony prefix on the game's keyboard update: no key is held while the line is open (a key held when
-    /// it opened reads as released, so nothing sticks).</summary>
+    /// it opened reads as released, so nothing sticks), and the key that closed it stays hidden till it is released
+    /// (<see cref="GameChatLine.FilterKeyboard"/>).</summary>
     private static void BeforeKeyboardUpdate(object device)
     {
-        if (GameChatLine.Open is null || _pressedKeys is null)
+        if (!GameChatLine.FiltersKeyboard || _pressedKeys is null)
             return;
         try
         {
-            (_pressedKeys.Invoke(device, null) as IList)?.Clear();
+            if (_pressedKeys.Invoke(device, null) is IList pressed)
+                GameChatLine.FilterKeyboard(pressed);
         }
         catch (Exception)
         {
