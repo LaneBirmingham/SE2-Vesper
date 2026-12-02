@@ -471,7 +471,7 @@ public class SettingsPageTests
         try
         {
             using var d = new TempDir();
-            File.WriteAllText(d.File("companion.pid"), $$"""{"pid": {{other.Id}}, "started": 1}""");
+            File.WriteAllText(d.File("companion.pid"), $$"""{"pid": {{other.Id}}, "started": {{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}}}""");
             await using var host = new CompanionHost(new CompanionHostOptions
             {
                 Link = new FakeLink(), DataDir = d.Path, UseKeys = false, Credentials = new MemoryCredentials(), PagePort = 0,

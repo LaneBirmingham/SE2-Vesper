@@ -68,9 +68,14 @@ internal sealed class VesperLink : IDisposable
                 link._host.Holo.ReportRenderBinding($"off: {Hooks.Holo.OffReason}");
             if (!Hooks.Hud.On)
                 link._host.Hud.ReportRender($"off: {Hooks.Hud.OffReason}");
+            GameChatLine.Available = Hooks.ChatLine.On;
             foreach (var f in Feature.All)
                 Diag[$"feature {f.Name}"] = f.On ? "on" : $"off: {f.OffReason}";
             Instance = link;
+            // The game never disposes its plugins on exit: without this she would leave her page, pid and Vesper.url
+            // files behind (and her Claude Code session unended) every time the game closes. The engine's Dispose
+            // ("Clean stop at exit") is the real one; ProcessExit only catches an exit that skips it.
+            AppDomain.CurrentDomain.ProcessExit += (_, _) => StopAtExit();
             link._pipe.Start();
             link._log.Info($"listening on \\\\.\\pipe\\{Protocol.PipeName}");
             foreach (var (k, v) in link._game.Diagnostics)
@@ -160,23 +165,50 @@ internal sealed class VesperLink : IDisposable
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    private void StopCompanion() => (_companion as GameCompanion)?.Stop(CompanionStopWait);
+    private void StopCompanion(TimeSpan wait) => (_companion as GameCompanion)?.Stop(wait);
 
-    public static void Stop()
+    /// <summary>Stops the link and her (the plugin's Dispose). Once; later calls do nothing.</summary>
+    public static void Stop() => Interlocked.Exchange(ref Instance, null)?.Dispose();
+
+    /// <summary>The process is exiting (the game closed without disposing its plugins): stop her with a short wait, so
+    /// the game's exit is not held up long, and flush the log.</summary>
+    private static void StopAtExit()
     {
-        var e = Instance;
-        Instance = null;
-        e?.Dispose();
+        try
+        {
+            if (Interlocked.Exchange(ref Instance, null) is { } e)
+            {
+                e._log.Info("the game is exiting: stopping");
+                e.Dispose(ExitStopWait);
+            }
+        }
+        catch (Exception)
+        {
+            // the process is ending anyway
+        }
+        Log.Flush();
     }
 
-    public void Dispose()
+    /// <summary>Harmony prefix ("Clean stop at exit"): the engine is shutting down (main thread, the game closing).</summary>
+    private static void BeforeEngineDispose(bool disposing)
+    {
+        if (disposing)
+            StopAtExit();
+    }
+
+    /// <summary>How long she gets to stop when the process exits.</summary>
+    private static readonly TimeSpan ExitStopWait = TimeSpan.FromSeconds(2);
+
+    public void Dispose() => Dispose(CompanionStopWait);
+
+    private void Dispose(TimeSpan companionWait)
     {
         // she goes first: her last HUD update still needs the link
         if (_companion is not null)
         {
             try
             {
-                StopCompanion();
+                StopCompanion(companionWait);
             }
             catch (Exception e)
             {

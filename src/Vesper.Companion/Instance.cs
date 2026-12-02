@@ -23,16 +23,19 @@ public sealed class CompanionInstance : IDisposable
     public static int? Running(string pidFile)
     {
         int pid;
+        double? started;
         try
         {
-            pid = (int)Py.Float(PyJson.Parse(File.ReadAllText(pidFile))!["pid"]);
+            var o = PyJson.Parse(File.ReadAllText(pidFile))!;
+            pid = (int)Py.Float(o["pid"]);
+            started = o is JsonObject j && j["started"] is { } s ? (double?)Py.Float(s) : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or FormatException or PyValueError or PyTypeError
                                       or NullReferenceException or InvalidOperationException or OverflowException)
         {
             return null;
         }
-        return pid != Environment.ProcessId && Alive(pid) ? pid : null;
+        return pid != Environment.ProcessId && Alive(pid, started) ? pid : null;
     }
 
     /// <summary>Claims the pid file for this process; throws <see cref="AlreadyRunningException"/> when another
@@ -59,7 +62,10 @@ public sealed class CompanionInstance : IDisposable
         }
     }
 
-    internal static bool Alive(int pid)
+    /// <summary>Whether the process is running and is the one that wrote the file: a process created after
+    /// <paramref name="started"/> (the file's time, Unix seconds) only reuses the pid of one that is gone. The game
+    /// does not remove the file when it exits, and Windows soon hands the pid out again.</summary>
+    internal static bool Alive(int pid, double? started = null)
     {
         if (pid <= 0) return false;
         if (!OperatingSystem.IsWindows())
@@ -78,7 +84,13 @@ public sealed class CompanionInstance : IDisposable
         if (h == IntPtr.Zero) return false;
         try
         {
-            return GetExitCodeProcess(h, out var code) && code == 259; // STILL_ACTIVE
+            if (!GetExitCodeProcess(h, out var code) || code != 259) return false; // STILL_ACTIVE
+            if (started is { } t && GetProcessTimes(h, out var created, out _, out _, out _))
+            {
+                var createdUnix = (DateTime.FromFileTimeUtc(created) - DateTime.UnixEpoch).TotalSeconds;
+                if (createdUnix > t + 2) return false; // a newer process with the old pid
+            }
+            return true;
         }
         finally
         {
@@ -94,4 +106,7 @@ public sealed class CompanionInstance : IDisposable
 
     [DllImport("kernel32.dll")]
     static extern bool CloseHandle(IntPtr h);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool GetProcessTimes(IntPtr h, out long creation, out long exit, out long kernel, out long user);
 }

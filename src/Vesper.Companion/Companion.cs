@@ -69,8 +69,14 @@ public sealed class CompanionOptions
     /// <summary>Tests: a chat backend instead of the one the settings pick.</summary>
     internal IBrain? Brain { get; init; }
 
-    /// <summary>Tests: makes the in-game chat line (default: a <see cref="TypeCapture"/> on the real keyboard).</summary>
-    internal Func<Action<string, string>, int?, TypeCapture>? ChatLine { get; init; }
+    /// <summary>Makes the chat line: given where its events go (edit, submit, cancel, lost; any thread) and the key that
+    /// closes it. Default: a <see cref="TypeCapture"/> (a keyboard hook, for a host outside the game); the game plugin
+    /// gives one on the game's own input.</summary>
+    public Func<Action<string, string>, int?, ITypingLine>? ChatLine { get; init; }
+
+    /// <summary>Whether her keys count now (default: always). The game plugin: only while the game's window is in
+    /// front, as the game's own keys.</summary>
+    public Func<bool>? KeysActive { get; init; }
 }
 
 /// <summary>
@@ -102,7 +108,7 @@ public sealed class Companion : IAsyncDisposable, IDisposable
     string _pending = "";
     bool _muted; // the skip key: nothing more of this reply is spoken
     bool _spoke; // some of this reply went to the voice (the first clause goes early)
-    TypeCapture? _typing; // the open chat line
+    ITypingLine? _typing; // the open chat line
     double _typingClosed;
     DateTime? _cfgMtime;
     long _inboxAt;
@@ -360,7 +366,7 @@ public sealed class Companion : IAsyncDisposable, IDisposable
                     if (p is JsonObject po && po.TryGetPropertyValue(k, out var v)) o[k] = v?.DeepClone();
                 return (JsonNode?)o;
             }).ToArray();
-            lines.Add("holo table proposals (one per ship, go flies them all): " + (props.Length > 0 ? PyJson.Dumps(new JsonArray(props)) : "none"));
+            lines.Add("holo table proposals (one per ship, go flies them all; distance in metres): " + (props.Length > 0 ? PyJson.Dumps(new JsonArray(props)) : "none"));
             lines.Add($"game top speed: {Py.F(w.GetNum("max_speed", 300))} m/s");
         }
         catch (LinkException e)
@@ -484,6 +490,8 @@ public sealed class Companion : IAsyncDisposable, IDisposable
                 {
                     ["known_grids"] = new JsonArray(r.Items("grids").Select(g =>
                         (JsonNode?)Pick(g, "name", "is_static", "distance", "blocks", "speed", "known_by")).ToArray()),
+                    // without it a model reads 107 (metres) as "about 107 km"
+                    ["units"] = "distance in metres from the player, speed in m/s",
                     ["note"] = "only what you know: stations, ships in a table's 20 km scan or " +
                                "broadcasting by antenna to the player or a table, your own",
                 };
@@ -496,6 +504,7 @@ public sealed class Companion : IAsyncDisposable, IDisposable
                     ["known_asteroids"] = new JsonArray(r.Items("asteroids").Select(x =>
                         (JsonNode?)Pick(x, "id", "name", "kind", "radius", "surface_distance", "known_by")).ToArray()),
                     ["scan"] = r.Get("scan")?.DeepClone(),
+                    ["units"] = "radius and surface_distance in metres",
                     ["note"] = "only what you know (within 20 km of a holo table, or charted earlier); past that unknown, not empty",
                 };
             }
@@ -848,7 +857,9 @@ public sealed class Companion : IAsyncDisposable, IDisposable
         if (!cap.Start())
         {
             _typing = null;
-            Set(note: "typing needs Windows: use the terminal or the Vesper window");
+            Set(note: _o.ChatLine is null
+                ? "typing needs Windows: use the terminal or the Vesper window"
+                : "typing in game is off this session: type to her on her settings page");
             return;
         }
         Hud.State.Typed = "";
@@ -1202,7 +1213,7 @@ public sealed class Companion : IAsyncDisposable, IDisposable
             _keys = new KeyWatcher(new Dictionary<string, List<string>>
             {
                 ["ptt"] = Cfg.Ptt, ["hud"] = Cfg.Hud, ["read"] = Cfg.Read, ["skip"] = Cfg.Skip, ["chat"] = Cfg.Chat,
-            }, (name, down) => _inputs.Writer.TryWrite(("key", (name, down))));
+            }, (name, down) => _inputs.Writer.TryWrite(("key", (name, down))), active: _o.KeysActive);
             foreach (var p in _keys.Problems) SayLine("system", $"keys: {p}");
             _keys.Start();
             SayLine("system", $"hold {string.Join("/", Cfg.Ptt)} to talk, {string.Join("/", Cfg.Hud)} pins the HUD, "

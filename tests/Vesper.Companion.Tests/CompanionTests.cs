@@ -312,6 +312,15 @@ public class CompanionTests
             File.WriteAllText(pid, $"{{\"pid\": {child.Id}}}");
             Assert.Equal(child.Id, CompanionInstance.Running(pid));
             Assert.Throws<AlreadyRunningException>(() => CompanionInstance.Claim(pid));
+            // written after the process started: that process wrote it
+            File.WriteAllText(pid, $"{{\"pid\": {child.Id}, \"started\": {DateTimeOffset.UtcNow.ToUnixTimeSeconds()}}}");
+            Assert.Equal(child.Id, CompanionInstance.Running(pid));
+            // written an hour before the process started: a game that exited (the game leaves the file) and a new
+            // process that got its pid
+            File.WriteAllText(pid, $"{{\"pid\": {child.Id}, \"started\": {DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 3600}}}");
+            Assert.Null(CompanionInstance.Running(pid));
+            using (CompanionInstance.Claim(pid))
+                Assert.Equal(Environment.ProcessId, (int)JsonNode.Parse(File.ReadAllText(pid))!["pid"]!);
         }
         finally
         {

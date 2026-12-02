@@ -39,12 +39,14 @@ public static class KeyNames
 /// <summary>
 /// Push-to-talk and the HUD keys, polled at 100 Hz with <c>GetAsyncKeyState</c> on a thread of its own: works while
 /// the game has the focus and takes nothing from it. Calls
-/// <c>onChange(name, down)</c> on every press and release.
+/// <c>onChange(name, down)</c> on every press and release. With <c>active</c>, a press counts only while it says
+/// so (in the game: the game's window is in front); a release always counts, so nothing is left held.
 /// </summary>
 public sealed class KeyWatcher : IDisposable
 {
     readonly Dictionary<string, List<int[]>> _bindings;
     readonly Action<string, bool> _onChange;
+    readonly Func<bool>? _active;
     readonly TimeSpan _poll;
     readonly Dictionary<string, bool> _state;
     volatile bool _stop;
@@ -52,8 +54,10 @@ public sealed class KeyWatcher : IDisposable
 
     /// <summary>Bindings by name ("ptt": ["F3"]). A binding with an unknown key is left out and reported in
     /// <see cref="Problems"/> (earlier versions stopped her there).</summary>
-    public KeyWatcher(IReadOnlyDictionary<string, List<string>> bindings, Action<string, bool> onChange, TimeSpan? poll = null)
+    public KeyWatcher(IReadOnlyDictionary<string, List<string>> bindings, Action<string, bool> onChange, TimeSpan? poll = null,
+        Func<bool>? active = null)
     {
+        _active = active;
         _bindings = [];
         foreach (var (name, keys) in bindings)
         {
@@ -95,6 +99,34 @@ public sealed class KeyWatcher : IDisposable
 
     static bool Held(int[] combo) => combo.All(vk => (GetAsyncKeyState(vk) & 0x8000) != 0);
 
+    static bool Active(Func<bool> active)
+    {
+        try
+        {
+            return active();
+        }
+        catch (Exception)
+        {
+            return true; // when it cannot tell, the keys work as without it
+        }
+    }
+
+    /// <summary>For <c>active</c>: whether the window in front belongs to this process (a game hosting her).</summary>
+    public static bool ThisProcessInFront()
+    {
+        if (!OperatingSystem.IsWindows()) return true;
+        var w = GetForegroundWindow();
+        if (w == IntPtr.Zero) return false;
+        GetWindowThreadProcessId(w, out var pid);
+        return pid == (uint)Environment.ProcessId;
+    }
+
+    [DllImport("user32.dll")]
+    static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+
     void Run()
     {
         // A raw thread: anything thrown here would end the process (the game), so nothing is let out.
@@ -106,6 +138,7 @@ public sealed class KeyWatcher : IDisposable
                 {
                     var down = combos.Any(Held);
                     if (down == _state[name]) continue;
+                    if (down && _active is { } active && !Active(active)) continue; // pressed in another window
                     _state[name] = down;
                     try
                     {

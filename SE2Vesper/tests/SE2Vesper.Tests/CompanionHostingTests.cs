@@ -402,7 +402,7 @@ public class CompanionHostingTests
         using var other = Process.Start(new ProcessStartInfo("cmd.exe", "/c ping -n 30 127.0.0.1 >nul") { UseShellExecute = false, CreateNoWindow = true })!;
         try
         {
-            File.WriteAllText(Path.Combine(d.Data, "companion.pid"), $$"""{"pid": {{other.Id}}, "started": 1}""");
+            File.WriteAllText(Path.Combine(d.Data, "companion.pid"), $$"""{"pid": {{other.Id}}, "started": {{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}}}""");
             var log = new List<string>();
             var g = StartHer(d, new FakeLink(), log);
             await g.Starting.WaitAsync(TimeSpan.FromSeconds(10));

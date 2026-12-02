@@ -28,10 +28,14 @@ terminal instead, for development (see "Outside the game").
   close). **End** stops her voice for the rest of the reply; the text still comes in. The game binds every F key
   but F3 and F10, and none of Insert, Home, End, PageUp, PageDown or ScrollLock, so those are the safe picks.
 - **ScrollLock** opens a line on the HUD to type to her (the game does not bind it): type, **Enter** sends, **Esc**
-  (or ScrollLock again) cancels, Ctrl+V pastes, Ctrl+Backspace deletes a word. While the line is open a low-level
-  keyboard hook (`Input/ChatLine.cs`, installed only then) takes key presses so the game never sees them; releases,
-  modifiers, Alt combos and the Windows keys pass through, the mouse still flies, and the line closes if another
-  window comes to the front. One key, no combos.
+  (or ScrollLock again) cancels, Ctrl+V pastes, Ctrl+Backspace deletes a word. While the line is open the game's
+  keys are hers: in game the plugin's "Vesper chat line" feature hands her the game window's key messages and
+  blanks the game's keyboard (`SE2Vesper/Hosting/GameChatLine.cs`, `Game/ChatInput.cs`), so W does not fly the ship
+  while "what" is typed; Alt combos still reach Windows, the mouse still flies, and the line closes when the game
+  loses the focus. `vesper companion run` (her own process) uses a low-level keyboard hook instead
+  (`Input/ChatLine.cs`, installed only then): from inside the game's process Windows never calls such a hook. One
+  key, no combos.
+- In game her keys count only while the game is in front (as the game's own): F3 in a browser is not push-to-talk.
 - Typed lines starting with `/` change settings without asking her: `/volume 0-150`, `/speed -50..100` (0 normal),
   `/mute`, `/unmute`, `/hud 3-120` (seconds the panel stays up), `/settings` (opens her settings page). Or just ask
   ("talk slower", "quieter", "text only"): her `voice_settings` tool does the same, and the snapshot tells her the
@@ -150,7 +154,8 @@ their workspace and `vesper.exe` from the running vesper.exe's folder, as in gam
 - `Companion.cs` her turn loop: push-to-talk, the snapshot, the chat backend, her tools, typed lines and `/`
   commands, settings file watching, the HUD.
 - `Input/Keys.cs` push-to-talk and the other keys through `GetAsyncKeyState` (no focus taken, works with the game in
-  front); `Input/ChatLine.cs` the typed line and its keyboard hook.
+  front; the host may limit them to its window being in front); `Input/ChatLine.cs` the typed line
+  (`ITypingLine`: the game plugin's own, or `TypeCapture`'s keyboard hook outside the game).
 - `Brains/` the persona and her tools (`Brain.cs`), the OpenAI-compatible backend (`ApiBrain.cs`), the Claude Code
   backend (`ClaudeBrain.cs`: the long-lived session) and its MCP server (`ToolServer.cs`: Streamable HTTP, JSON
   responses, tools only).

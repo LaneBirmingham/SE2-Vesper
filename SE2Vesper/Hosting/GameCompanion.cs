@@ -111,6 +111,10 @@ public sealed class GameCompanion
                 FindClaude = _o.FindClaude,
                 PagePort = _o.PagePort,
                 Version = _o.Version,
+                // typing goes through the game's input (a keyboard hook from in here never gets a key), and her keys
+                // count while the game is in front, as the game's own do
+                ChatLine = (onEvent, closeVk) => new GameChatLine(onEvent, closeVk),
+                KeysActive = Vesper.Companion.Input.KeyWatcher.ThisProcessInFront,
             });
             _host = host;
             await host.StartAsync().ConfigureAwait(false);

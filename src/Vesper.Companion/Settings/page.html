@@ -512,6 +512,10 @@ footer p { margin: 4px 0; overflow-wrap: anywhere; }
     try {
       await api('restart', {});
       $('pill').textContent = 'restarting';
+      // the saved settings are in use now: "restart Vesper to use it" would be stale
+      for (const id of [...Object.keys(FORMS).map((f) => f + '-msg'), 'test-msg']) {
+        if ($(id).textContent.includes('restart Vesper')) msg(id, '');
+      }
     } catch (err) {
       msg('live-msg', err.message, 'bad');
     } finally {

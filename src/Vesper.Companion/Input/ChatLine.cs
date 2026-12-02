@@ -60,7 +60,25 @@ public sealed class LineEditor(int? closeVk = null, Func<string>? paste = null)
 }
 
 /// <summary>
-/// Typing to her in game: while the line is open, a low-level keyboard hook
+/// The chat line while it is open: something that takes the keyboard from the game and reports what is typed as
+/// events (edit, submit, cancel, <see cref="TypeCapture.Lost"/>, with the text). <see cref="TypeCapture"/> takes it
+/// with a keyboard hook (a separate process: <c>vesper companion run</c>); the game plugin takes it through the
+/// game's own input.
+/// </summary>
+public interface ITypingLine
+{
+    /// <summary>Starts taking the keys; false when it cannot (the line stays closed).</summary>
+    bool Start();
+
+    /// <summary>Gives the keys back (no event).</summary>
+    void Stop();
+
+    /// <summary>What is typed so far.</summary>
+    string Text { get; }
+}
+
+/// <summary>
+/// Typing to her from outside the game's process: while the line is open, a low-level keyboard hook
 /// (<c>WH_KEYBOARD_LL</c>, installed only then, on a thread of its own) turns key presses into text and swallows
 /// them, so the game does not see them (W does not fly the ship while you type "what"). Releases always reach the
 /// game, so a key held when the line opened is not left stuck down. Modifiers, Alt combos (Alt+Tab) and the Windows
@@ -68,8 +86,10 @@ public sealed class LineEditor(int? closeVk = null, Func<string>? paste = null)
 /// <para>Windows removes a low-level hook that answers too slowly, without a word. The hook's thread watches for
 /// that: a key the keyboard state shows going down that the hook never saw means the hook is gone, and the line closes
 /// (<see cref="Lost"/>) instead of staying open with the keys going to the game.</para>
+/// <para>Not for inside the game: a hook installed from the game's own process is never called (seen with Space
+/// Engineers 2 4.0: the hook installs, the keys go on to the game), so the plugin uses the game's input instead.</para>
 /// </summary>
-public sealed class TypeCapture
+public sealed class TypeCapture : ITypingLine
 {
     /// <summary>The event when the line closed without the player: the hook was taken away or its thread ended.</summary>
     public const string Lost = "lost";

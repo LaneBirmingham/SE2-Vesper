@@ -35,7 +35,10 @@ launcher/                 SE2 Launcher (WPF): starts the game with chosen plugin
 
 Features (`Game/Hooks.cs`, SE2Core's `Feature`): "Vesper Link (world, missions, pipe)" (the world tick postfix, the
 binding self-check: every binding method JIT-compiled against the running game), "Holo tables" (the UI3D render
-hooks), "Vesper HUD" (the in-game UI session hooks) and "Test autoload". Each is checked completely before anything
+hooks), "Vesper HUD" (the in-game UI session hooks), "Vesper chat line (typing in game)" (the game window's
+procedure in SharpDX's `MessageFilterHook` and the DirectInput keyboard's update: her chat line takes the keys while
+open), "Clean stop at exit" (`VRageCore.Dispose`: the game never disposes its plugins, and with Harmony loaded its
+crash reporter ends the process at exit before `ProcessExit`) and "Test autoload". Each is checked completely before anything
 is patched and logged ON or OFF with the reason; the others need the link. A game update that removed something
 turns off the feature that needed it, and `link.status` reports each feature's state (`bindings`).
 

@@ -68,6 +68,12 @@ public sealed class CompanionHostOptions
     /// <summary>Shown on the page.</summary>
     public string Version { get; init; } = "";
 
+    /// <summary>Makes her chat line (<see cref="CompanionOptions.ChatLine"/>; the game: the game's own input).</summary>
+    public Func<Action<string, string>, int?, Input.ITypingLine>? ChatLine { get; init; }
+
+    /// <summary>Whether her keys count now (<see cref="CompanionOptions.KeysActive"/>; the game: its window in front).</summary>
+    public Func<bool>? KeysActive { get; init; }
+
     /// <summary>Tests: her chat backend.</summary>
     internal Func<Config, IBrain>? Brain { get; init; }
 }
@@ -243,7 +249,7 @@ public sealed class CompanionHost : IAsyncDisposable
             Config = cfg, Link = _o.Link, Voice = _o.Voice, UseVoice = _o.UseVoice, UseMicrophone = _o.UseMicrophone,
             UseKeys = _o.UseKeys, DataDir = Paths.DataDir, Jobs = jobs, Credentials = Credentials,
             ClaimInstance = true, KeepRunningWithoutBrain = true, OpenSettings = OpenPage, Log = OnLine,
-            Brain = _o.Brain?.Invoke(cfg), EnvKeyBase = EnvKeyBase,
+            Brain = _o.Brain?.Invoke(cfg), EnvKeyBase = EnvKeyBase, ChatLine = _o.ChatLine, KeysActive = _o.KeysActive,
         });
         _state = Starting;
         try
