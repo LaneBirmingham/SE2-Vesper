@@ -21,6 +21,8 @@ terminal instead, for development (see "Outside the game").
 
 ## Using it
 
+<img src="images/chat-line.png" alt="The HUD panel with the chat line open" width="480">
+
 - Hold **F3** to talk, let go to send (F3 and F10 are not bound by the game's controls). Talking interrupts her.
 - **F10** pins the HUD open; otherwise it shrinks to the small indicator 12 s after the last activity, and stays
   visible while jobs run. The game hides it in menus and with the HUD toggle.
@@ -28,11 +30,12 @@ terminal instead, for development (see "Outside the game").
   close). **End** stops her voice for the rest of the reply; the text still comes in. The game binds every F key
   but F3 and F10, and none of Insert, Home, End, PageUp, PageDown or ScrollLock, so those are the safe picks.
 - **PageUp** opens a line on the HUD to type to her (the game does not bind it, and unlike ScrollLock nearly every
-  keyboard has it): type, **Enter** sends, **Esc** (or PageUp again) cancels, Ctrl+V pastes, Ctrl+Backspace deletes a word. While the line is open the game's
-  keys are hers: in game the plugin's "Vesper chat line" feature hands her the game window's key messages and
-  blanks the game's keyboard (`SE2Vesper/Hosting/GameChatLine.cs`, `Game/ChatInput.cs`), so W does not fly the ship
-  while "what" is typed; Alt combos still reach Windows, the mouse still flies, and the line closes when the game
-  loses the focus. `vesper companion run` (her own process) uses a low-level keyboard hook instead
+  keyboard has it): type, **Enter** sends, **Esc** (or PageUp again) cancels, Ctrl+V pastes, Ctrl+Backspace deletes
+  a word. While the line is open the game's keys are hers: in game the plugin's "Vesper chat line" feature hands her
+  the game window's key messages and blanks the game's keyboard (`SE2Vesper/Hosting/GameChatLine.cs`,
+  `Game/ChatInput.cs`), so W does not fly the ship while "what" is typed; the key that closes the line (Enter, Esc)
+  stays hidden from the game until it is released, so Esc does not also open the game's menu. Alt combos still reach
+  Windows, the mouse still flies, and the line closes when the game loses the focus. `vesper companion run` (her own process) uses a low-level keyboard hook instead
   (`Input/ChatLine.cs`, installed only then): from inside the game's process Windows never calls such a hook. One
   key, no combos.
 - In game her keys count only while the game is in front (as the game's own): F3 in a browser is not push-to-talk.
@@ -130,6 +133,8 @@ speed, HUD time, mute and on/off (at once), how she talks (Claude Code or an end
 to the Windows Credential Manager and never shown again, a test button), voice and microphone, keys, and the jobs
 paths. Settings that only apply after a restart say so, and the Restart button restarts her (not the game).
 
+<img src="images/settings-page.png" alt="Her settings page" width="720">
+
 The token changes every time she starts, so an old link stops working. The page answers only on 127.0.0.1, only
 with the right `Host` header (no DNS rebinding), and changes only come from its own origin as JSON (no other web
 page can post to it). Keep its address to yourself: anyone on this PC with the address can change her settings.
@@ -181,7 +186,12 @@ A `ScreenView` on the game's HUD layer (`ScreenLayer.Bottom`, like the hit marke
 UI input (`NeedsGeneralUIInput = false`, `AllowsInputBelowUI = true`) so it never takes the mouse or keys; its
 per-frame `Update` (UI thread) reads `HudHost.Current` and animates the core. Never touch Avalonia's
 `Dispatcher.UIThread` before the game's UI is up: it binds the dispatcher to the wrong thread and the game hangs
-loading. The renderer fills a `Border` with uneven thickness, so stripes are separate rectangles.
+loading. The renderer fills a `Border` with uneven thickness, so stripes are separate rectangles. The game's fonts
+are partial: RobotoMono has no geometric shapes or block elements (●, ◌, ◆, ▌ draw as nothing) and the NotoSans
+italic face has none either (a box), while NotoSans regular has them all, so state icons are their own text in the
+default font and the line being typed is drawn upright.
+
+![The full-text panel (Home)](images/full-text.jpg)
 
 She knows asteroids only within 20 km of a holo table (or where one scanned earlier), plus planets, stations,
 grids broadcasting by antenna and her own ships anywhere; plans can go anywhere, but when one crosses uncharted

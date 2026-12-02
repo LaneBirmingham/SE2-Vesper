@@ -10,6 +10,10 @@ A small desktop app that starts Space Engineers 2 with the game plugins you choo
 Open it with `.\vesper.cmd launcher` (publishes to `launcher/dist/SE2Launcher.exe` first when the sources changed),
 or from a Start menu shortcut pointing at that exe.
 
+<img src="images/launcher.png" alt="The SE2 Launcher, drawn with --render --sample" width="480">
+
+`SE2Launcher.exe --render out.png --sample` draws that window (with made-up states) without opening it.
+
 ## How it loads plugins
 
 `Keen.VRage.Core.Plugins.PluginHost` loads plugins from two places: `DEV_PLUGINS` in

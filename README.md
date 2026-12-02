@@ -6,6 +6,8 @@ the drone plans on them, and hands bigger jobs to a coding agent in the backgrou
 plugin, laid out like Keen's [PrototypeEngineers](https://github.com/KeenSoftwareHouse/Se2PrototypeHubandSkill)
 prototypes (#SE2Prototypes).
 
+![Vesper on the HUD in game: she has taken a request and a background job is planning the flight](docs/images/in-game.jpg)
+
 **[Watch the 45 s showcase](https://github.com/LaneBirmingham/SE2-Vesper/releases/download/v0.2.1/SE2Vesper_showcase_1080p.mp4)**
 (1080p): ask her what's out there, have her plan a run to the nearest asteroid, say go, and watch it fly.
 
@@ -27,12 +29,24 @@ the settings page, logs and removal.
 **Before you run it:** a plugin is code that runs inside the game with the same access to your PC as any program,
 and nobody signs or checks it. Only run builds from people you trust, and back up saves you care about.
 
+## In game
+
+Hold **F3** and talk, or press **PageUp** and type: she answers out loud and on the HUD panel, with the jobs she
+started under it. **Home** shows the whole conversation, **F10** pins the panel, **End** skips the rest of what she
+is saying. Her keys work only while the game is in front, and while you type the game's keys are hers.
+
+<img src="docs/images/chat-line.png" alt="Typing to her: PageUp opens a line on the HUD" width="480">
+
+![The whole conversation over the screen (Home), job reports included](docs/images/full-text.jpg)
+
 ## Her settings page
 
 While the game runs she serves a page on 127.0.0.1: the conversation and a box to type to her, volume, speed, mute,
 how she talks (Claude Code or an endpoint, with a test button; keys go to the Windows Credential Manager), voice,
 microphone, keys, model downloads and where her jobs run. Open it with `/settings` on her chat line (PageUp),
 `Vesper.url` in `%APPDATA%\SpaceEngineers2\Vesper\`, or `vesper companion window`. Details in `docs/companion.md`.
+
+<img src="docs/images/settings-page.png" alt="Her settings page: the conversation, status, voice and HUD, how she talks" width="720">
 
 ## Ship setup from your coding agent
 
@@ -147,6 +161,11 @@ The plugin builds against your Steam install of the game, found automatically (`
 remembers it). After a game update, Keen's `compat-check.ps1 -Root <this repo>` (from the PrototypeEngineers skill)
 reports which of Vesper's features still work, without starting the game. `vesper companion run` hosts Vesper in a
 terminal instead of the game, for development (`docs/companion.md`).
+
+`.\vesper.cmd launcher` opens the SE2 Launcher, a small dev app that starts the game with Vesper and VBind's
+controllers on the `-plugins:` argument (`docs/launcher.md`).
+
+<img src="docs/images/launcher.png" alt="The SE2 Launcher (sample states)" width="480">
 
 See `AGENTS.md` for the code map and `docs/blueprint-format.md` for the reverse-engineered file formats.
 `tools/GameMetadataExtractor` regenerates the toolbar action metadata from the game assemblies.
