@@ -37,8 +37,16 @@ public class PhonemizerTests
     [InlineData("stormbreaker", "stˈɔɹmbɹˌAkəɹ")] // compound: the second stress becomes secondary
     [InlineData("LCD", "ˌɛlsˌidˈi")] // acronym: letters, stress on the last
     [InlineData("Mk", "ˌɛmkˈA")] // no vowel: letters
-    [InlineData("VBind", "vˈi bˈInd")] // capitals glued onto a word: two words
     public void Words(string word, string expected) => Assert.Equal(expected, Us().Lookup(word));
+
+    [Fact]
+    public void Capitals_glued_onto_a_word_are_two_words()
+    {
+        var p = Us();
+        Assert.Equal(p.Lookup("V") + " " + p.Lookup("Bind"), p.Lookup("VBind"));
+        Assert.Equal(p.Lookup("HUD") + " " + p.Lookup("Mode"), p.Lookup("HUDMode"));
+        Assert.DoesNotContain(" ", p.Lookup("Vesper"));
+    }
 
     [Fact]
     public void British_suffixes()
