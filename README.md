@@ -8,8 +8,9 @@ prototypes (#SE2Prototypes).
 
 ![Vesper on the HUD in game: she has taken a request and a background job is planning the flight](docs/images/in-game.jpg)
 
-**[Watch the 45 s showcase](https://github.com/LaneBirmingham/SE2-Vesper/releases/download/v0.2.1/SE2Vesper_showcase_1080p.mp4)**
-(1080p): ask her what's out there, have her plan a run to the nearest asteroid, say go, and watch it fly.
+**[Watch the showcase on YouTube](https://www.youtube.com/watch?v=LTIh8v4fw04)** (50 s): ask her for a mission, she
+plans every flight on the holo table and checks it, say go and the ships fly themselves, then call one to your side and
+climb aboard.
 
 ## Try it
 
