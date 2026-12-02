@@ -20,20 +20,25 @@ SE2Vesper/
                         the tick postfix), the game's entities behind IGameApi/IDrone/IWorld, HoloRender, VesperHud
   Flight/ Holo/ Hud/ Link/ Math/ Missions/ Planning/ Ships/
                         game independent: math, flight controller, planners, mission spec + runner, link host, pipe
+  Hosting/              Vesper herself in the plugin: GameCompanion (start, switches, stop), InProcessLink
   SE2Core/              vendored from the skill (Log, Feature, Bind, References, Compat...); never edit
   Loader/               SE2Vesper.Loader.dll: what the game loads (see Load path)
   content/VesperHolo/   the Vesper Holo Table block
   tests/SE2Vesper.Tests/  xunit: compiles the logic folders, flies against Sim/ (a ship model from the game's code)
   tools/LoadCheck/      offline load check; tools/find-game.ps1 (the skill's)
   run-game.ps1, deploy.cmd   build, deploy to bin/Deploy, launch (the prototype dev loop)
-src/se2_vesper/link/     Python: pipe client, build/deploy/enable, `vesper link|live|mission|launcher` commands.
-package/, package.ps1    the release zip (plugin + companion), see the repo README.
+src/Vesper.Core/Link/    the pipe client (LinkClient) and build/deploy/enable (Plugin); the `vesper link|live|mission|
+                         holo|launcher` commands are in src/Vesper.Cli/Commands/.
+package/, package.ps1    the release zip (plugin with Vesper inside, vesper.exe, her jobs' workspace), see the README.
 launcher/                 SE2 Launcher (WPF): starts the game with chosen plugins on -plugins:, see docs/launcher.md.
 ```
 
 Features (`Game/Hooks.cs`, SE2Core's `Feature`): "Vesper Link (world, missions, pipe)" (the world tick postfix, the
 binding self-check: every binding method JIT-compiled against the running game), "Holo tables" (the UI3D render
-hooks), "Vesper HUD" (the in-game UI session hooks) and "Test autoload". Each is checked completely before anything
+hooks), "Vesper HUD" (the in-game UI session hooks), "Vesper chat line (typing in game)" (the game window's
+procedure in SharpDX's `MessageFilterHook` and the DirectInput keyboard's update: her chat line takes the keys while
+open), "Clean stop at exit" (`VRageCore.Dispose`: the game never disposes its plugins, and with Harmony loaded its
+crash reporter ends the process at exit before `ProcessExit`) and "Test autoload". Each is checked completely before anything
 is patched and logged ON or OFF with the reason; the others need the link. A game update that removed something
 turns off the feature that needed it, and `link.status` reports each feature's state (`bindings`).
 
@@ -47,12 +52,18 @@ off", never "game crashes". Loading `SE2Vesper.dll` directly works too, without 
 
 Runtime folder: `%APPDATA%\SpaceEngineers2\Vesper` (`SE2_VESPER_LINK` overrides), wherever the DLLs are: the
 plugin's log, one per game process (`Vesper_<time>_<pid>.log`, SE2Core's `Log`; the newest 20 are kept),
-`status.json`, `features.json`, `loader.log`, and the switches read at game start (`disabled`, `autoload`,
-`no-holo-block`).
+`status.json`, `features.json`, `loader.log`, `Vesper.url` (her settings page while she runs), and the switches read
+at game start (`disabled`, `autoload`, `no-holo-block`, `no-companion`).
 Threads: the pipe server runs on thread pool threads. Requests that touch the game are queued; a Harmony postfix on
 `Keen.Game2.InProcessServerWorldTickComponent.TickServerInternal` (the in-process server's world tick, single
 player) drains the queue (at most 16 requests or 4 ms per tick), ticks the missions and refreshes `status.json`.
 A circuit breaker disables the hook after repeated exceptions.
+
+Vesper herself (the companion, `src/Vesper.Companion`) runs inside the plugin once the link is up (`Hosting/`,
+see docs/companion.md "Inside the game"). She talks to the link in process (`InProcessLink`: the same methods and JSON
+as the pipe, straight into `LinkHost.Handle`), on her own threads: never the game thread. Her DLLs (Vesper.Companion,
+Vesper.Voice, Vesper.Core, NAudio, sherpa-onnx and its natives) deploy next to SE2Vesper.dll; anything wrong with them
+leaves her off with "the companion is off this session: <why>" in the log, and the link runs on.
 
 ## Protocol
 
@@ -143,8 +154,10 @@ to test without touching the player's saves.
 the way `PluginHost` does but without starting the game: the loader's `GetTypes()` and constructor, then what the
 pump does once the engine is up: every feature declared, checked (the binding self-check JIT-compiles every binding
 method against the installed game's assemblies, so a game update that changed something we use shows up here) and
-patched on the real methods, and the link started on its pipe. `--built` checks a fresh build instead of the
-deployed copy. After a game update the skill's `compat-check.ps1 -Project SE2Vesper` also reports, per feature, what
+patched on the real methods, and the link started on its pipe; Vesper herself stays off there (her switch) but every
+DLL she needs, the native speech libraries too, must load from the plugin's folder. `--built` checks a fresh build
+instead of the deployed copy, `--dir` any folder (`package.ps1 -Test` runs it on the unzipped release). After a game
+update the skill's `compat-check.ps1 -Project SE2Vesper` also reports, per feature, what
 still passes as shipped and rebuilt. The same checks run at game start and leave a feature off (logged) when they
 fail.
 

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <Using Include="Vesper.Core" />
+    <Using Include="Vesper.Core.Json" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Vesper.Companion\Vesper.Companion.csproj" />
+    <!-- A fake Claude Code (tests/FakeClaude): built next to the tests, never referenced as code. -->
+    <ProjectReference Include="..\FakeClaude\FakeClaude.csproj" ReferenceOutputAssembly="false" OutputItemType="FakeClaudeBuild" />
+  </ItemGroup>
+  <!-- Copy the fake's whole output (exe, dll, runtimeconfig) into a folder of its own beside the tests. -->
+  <Target Name="CopyFakeClaude" AfterTargets="Build">
+    <ItemGroup>
+      <FakeClaudeFiles Include="$(MSBuildThisFileDirectory)..\FakeClaude\bin\$(Configuration)\$(TargetFramework)\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(FakeClaudeFiles)" DestinationFolder="$(OutDir)fake-claude\%(RecursiveDir)" SkipUnchangedFiles="true" />
+  </Target>
+  <ItemGroup>
+    <!-- Fails a test when a faulted task went unobserved (fatal in the game): tests/Shared. -->
+    <Compile Include="..\Shared\NoUnobservedTasks.cs" Link="NoUnobservedTasks.cs" />
+  </ItemGroup>
+</Project>

@@ -7,28 +7,44 @@ public sealed class CommandFailed(string message) : Exception(message);
 public static class CommandRunner
 {
     /// <summary>Runs a console program without a window, streaming its output lines to <paramref name="log"/>.</summary>
-    public static async Task RunAsync(string file, IEnumerable<string> args, string? workDir, Action<string> log, CancellationToken ct)
+    public static Task RunAsync(string file, IEnumerable<string> args, string? workDir, Action<string> log, CancellationToken ct)
     {
-        var psi = new ProcessStartInfo(file)
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            WorkingDirectory = workDir ?? Environment.CurrentDirectory,
-        };
+        var psi = Start(file, workDir);
         foreach (string a in args)
             psi.ArgumentList.Add(a);
-        psi.Environment["PYTHONUNBUFFERED"] = "1";
-        log($"> {Path.GetFileName(file)} {string.Join(' ', psi.ArgumentList)}");
+        return RunAsync(psi, $"{Path.GetFileName(file)} {string.Join(' ', psi.ArgumentList)}", log, ct);
+    }
+
+    /// <summary>The same with a command line given as is (for cmd.exe, whose quoting rules are its own);
+    /// <paramref name="display"/> is what the log shows.</summary>
+    public static Task RunAsync(string file, string arguments, string display, string? workDir, Action<string> log, CancellationToken ct)
+    {
+        var psi = Start(file, workDir);
+        psi.Arguments = arguments;
+        return RunAsync(psi, display, log, ct);
+    }
+
+    private static ProcessStartInfo Start(string file, string? workDir) => new(file)
+    {
+        UseShellExecute = false,
+        CreateNoWindow = true,
+        RedirectStandardOutput = true,
+        RedirectStandardError = true,
+        WorkingDirectory = workDir ?? Environment.CurrentDirectory,
+    };
+
+    private static async Task RunAsync(ProcessStartInfo psi, string display, Action<string> log, CancellationToken ct)
+    {
+        string name = Path.GetFileName(psi.FileName);
+        log($"> {display}");
         Process p;
         try
         {
-            p = Process.Start(psi) ?? throw new CommandFailed($"could not start {file}");
+            p = Process.Start(psi) ?? throw new CommandFailed($"could not start {name}");
         }
         catch (System.ComponentModel.Win32Exception e)
         {
-            throw new CommandFailed($"could not start {file}: {e.Message}");
+            throw new CommandFailed($"could not start {name}: {e.Message}");
         }
         using (p)
         {
@@ -46,7 +62,7 @@ public static class CommandRunner
                 throw;
             }
             if (p.ExitCode != 0)
-                throw new CommandFailed($"{Path.GetFileName(file)} exited with code {p.ExitCode}");
+                throw new CommandFailed($"{display} exited with code {p.ExitCode}");
         }
     }
 

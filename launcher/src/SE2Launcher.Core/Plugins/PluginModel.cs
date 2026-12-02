@@ -47,7 +47,7 @@ public interface ILaunchPlugin
     /// <summary>Cheap enough to run every second: file checks and live status, no hashing or process starts.</summary>
     PluginReport Inspect(LauncherContext ctx, GameState game, bool selected);
 
-    /// <summary>Called just before the game starts with this plugin (start a companion app, say).</summary>
+    /// <summary>Called just before the game starts with this plugin (start VBind, say).</summary>
     Task PrepareLaunchAsync(LauncherContext ctx, Action<string> log, CancellationToken ct) => Task.CompletedTask;
 
     Task RunActionAsync(string actionId, LauncherContext ctx, Action<string> log, CancellationToken ct);

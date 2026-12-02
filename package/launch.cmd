@@ -1,6 +1,6 @@
 @echo off
-rem Double-click to start Vesper and Space Engineers 2 (Steam) with the Vesper plugin.
-rem The first run sets Vesper up (a few minutes: Python, her packages and voice models download once).
+rem Double-click to start Space Engineers 2 (Steam) with Vesper. She runs inside the game; the first time, her
+rem settings page opens in your browser once she is up, so you can pick how she talks.
 rem A plugin is unsigned code with full access to your PC: only run it if you trust the sender.
 rem Finds the game through Steam automatically. If Steam can't be found, run once in PowerShell:
 rem   .\find-game.ps1 -SteamDir "<folder containing steam.exe>"

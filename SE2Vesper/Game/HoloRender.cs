@@ -105,30 +105,38 @@ internal static class HoloRender
             }
             var session = _sessionOf!(ui3d);
             double now = Clock.Elapsed.TotalSeconds;
-            var sink = new Sink(ui3d, board.Style.XRay ? UI3DSessionComponent.DepthBehavior.Both : UI3DSessionComponent.DepthBehavior.InFront);
+            var camera = HoloInput.Camera(ui3d);
+            var depth = board.Style.XRay ? UI3DSessionComponent.DepthBehavior.Both : UI3DSessionComponent.DepthBehavior.InFront;
+            var sink = new Sink(ui3d, depth, camera);
             int lines = 0;
             using (SE2Vesper.Link.PerfMeter.Shared.Time("holo.frame"))
             {
                 var posed = new List<(HoloScene, HoloPose)>(board.Tables.Count);
                 foreach (var t in board.Tables)
-                {
-                    var pose = Pose(session, t, now);
-                    posed.Add((t.Scene, pose));
-                    lines += HoloRenderer.Render(t.Scene, pose, now, board.Style, sink);
-                }
-                // The control panel of the table in reach: its own failures never stop the hologram.
+                    posed.Add((t.Scene, Pose(session, t, now)));
+                // The control panel of the table in reach (its failures never stop the hologram). The hologram is
+                // drawn with the buttons cut out of it, so no line crosses a caption.
+                IReadOnlyList<HoloButton> panel = [];
                 try
                 {
-                    if (HoloInput.Camera(ui3d) is { } cam)
-                        lines += HoloInput.Frame(host, posed, cam.Position, cam.Forward, now, System.Math.Clamp(board.Style.Opacity, 0.3, 1), sink);
+                    if (camera is { } c)
+                        panel = HoloControls.Panel(posed, c.Position, host.Proposals.Count > 0);
                 }
                 catch (Exception e)
                 {
-                    if (!_controlsFailed)
-                    {
-                        _controlsFailed = true;
-                        _log?.Error($"holo table controls failed (the hologram still draws): {e}");
-                    }
+                    ControlsFailed(e);
+                }
+                IHoloSink holoSink = panel.Count > 0 && camera is { } at ? new HoloOcclusion(sink, panel, at.Position) : sink;
+                foreach (var (scene, pose) in posed)
+                    lines += HoloRenderer.Render(scene, pose, now, board.Style, holoSink);
+                try
+                {
+                    if (camera is { } cam)
+                        lines += HoloInput.Frame(host, panel, cam.Position, cam.Forward, now, System.Math.Clamp(board.Style.Opacity, 0.3, 1), sink);
+                }
+                catch (Exception e)
+                {
+                    ControlsFailed(e);
                 }
             }
             host.ReportFrame(lines);
@@ -147,6 +155,14 @@ internal static class HoloRender
                 host.ReportRenderBinding("off (failing frames, see the plugin log)");
             }
         }
+    }
+
+    private static void ControlsFailed(Exception e)
+    {
+        if (_controlsFailed)
+            return;
+        _controlsFailed = true;
+        _log?.Error($"holo table controls failed (the hologram still draws): {e}");
     }
 
     /// <summary>The table as the client renders it this frame; the server's pose when the client grid is not found.</summary>
@@ -220,20 +236,21 @@ internal static class HoloRender
 
     private sealed class Sink : IHoloSink
     {
-        /// <summary>Height in pixels of the game's world text at scale 1 (measured in game).</summary>
-        private const double FontPixels = 22;
         /// <summary>Labels smaller than this (in scale) are not drawn: unreadable, and clutter from afar.</summary>
         private const double MinScale = 0.28;
         private readonly UI3DSessionComponent _ui3d;
         private readonly UI3DSessionComponent.DepthBehavior _depth;
         private readonly V3 _camera;
+        private readonly (V3 Forward, V3 Up)? _view;
         private readonly double _pixelsPerRadian;
 
-        public Sink(UI3DSessionComponent ui3d, UI3DSessionComponent.DepthBehavior depth)
+        public Sink(UI3DSessionComponent ui3d, UI3DSessionComponent.DepthBehavior depth, (V3 Position, V3 Forward, V3 Up)? camera)
         {
             _ui3d = ui3d;
             _depth = depth;
             _camera = ui3d.CameraTransform.ToV3();
+            if (camera is { } c)
+                _view = (c.Forward, c.Up);
             double tan = TanFov is null ? 0 : TanFov(ui3d);
             int res = ResolutionY is null ? 0 : ResolutionY(ui3d);
             if (!(tan > 0.05 && tan < 20))
@@ -248,13 +265,18 @@ internal static class HoloRender
         public void Line(V3 a, HoloColor colorA, V3 b, HoloColor colorB, float width) =>
             _ui3d.DrawLine(a.ToD(), C(colorA), b.ToD(), C(colorB), width, _depth);
 
+        public void Fill(V3 p0, V3 p1, V3 p2, V3 p3, HoloColor color) =>
+            _ui3d.DrawQuad(p0.ToD(), p1.ToD(), p2.ToD(), p3.ToD(), C(color), _depth);
+
         public void Label(V3 position, string text, HoloColor color, double height)
         {
-            double d = System.Math.Max(0.1, V3.Distance(position, _camera));
-            double scale = height / d * _pixelsPerRadian / FontPixels;
+            double scale = HoloText.Scale(height, V3.Distance(position, _camera), _pixelsPerRadian);
             if (scale < MinScale)
                 return;
-            _ui3d.AddText(position.ToD(), text, C(color), null, (float)System.Math.Min(scale, 2.5), IMeshConsumer.TextAlignmentEnum.AlignCenter, false,
+            scale = System.Math.Min(scale, HoloText.MaxScale);
+            // the game puts the top of the text's line on the point: lift it so the capitals center there
+            V3 at = _view is { } v ? HoloText.Anchor(position, scale, _camera, v.Forward, v.Up, _pixelsPerRadian) : position;
+            _ui3d.AddText(at.ToD(), text, C(color), null, (float)scale, IMeshConsumer.TextAlignmentEnum.AlignCenter, false,
                 _depth != UI3DSessionComponent.DepthBehavior.Both);
         }
     }

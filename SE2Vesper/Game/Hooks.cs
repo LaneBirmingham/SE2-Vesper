@@ -1,5 +1,6 @@
 using Keen.Game2.Client.GameSystems.UI3D;
 using Keen.Game2.Client.UI.InGame;
+using Keen.VRage.Core;
 using Keen.VRage.Core.Game.Components;
 using SE2Core;
 
@@ -23,6 +24,12 @@ internal static class Hooks
     public static Feature Hud = null!;
     /// <summary>Testing aid: the main menu presses Continue when the autoload file exists.</summary>
     public static Feature Autoload = null!;
+    /// <summary>Typing to her in game: her chat line takes the game window's key messages and blanks the game's
+    /// keyboard while it is open (<see cref="ChatInput"/>).</summary>
+    public static Feature ChatLine = null!;
+    /// <summary>Stopping her when the game exits: the game never disposes its plugins, and with any Harmony plugin
+    /// loaded its crash reporter ends the process at exit before .NET's ProcessExit runs.</summary>
+    public static Feature ExitStop = null!;
 
     public static void Declare()
     {
@@ -52,6 +59,18 @@ internal static class Hooks
             f.Postfix(typeof(SessionInGameUISessionComponent), "OnSessionLoaded", typeof(VesperHud), "AfterLoaded");
             f.Postfix(typeof(SessionInGameUISessionComponent), "OnBeforeSessionUnloaded", typeof(VesperHud), "BeforeUnload");
         }, Link);
+
+        ChatLine = Feature.Define("Vesper chat line (typing in game)", f =>
+        {
+            f.Prefix(ChatInput.WndProcType, "WndProc", typeof(ChatInput), "BeforeWndProc");
+            f.Prefix(ChatInput.KeyboardType, "Update", typeof(ChatInput), "BeforeKeyboardUpdate",
+                pick: m => m.GetParameters() is [var p] && p.ParameterType.FullName == "SharpDX.DirectInput.KeyboardState");
+            foreach (string broken in ChatInput.Prepare())
+                f.Need(broken, () => false);
+        }, Link);
+
+        ExitStop = Feature.Define("Clean stop at exit", f =>
+            f.Prefix(typeof(VRageCore), "Dispose", typeof(VesperLink), "BeforeEngineDispose", args: [typeof(bool)]), Link);
 
         Autoload = Feature.Define("Test autoload", f =>
             f.Postfix(DevAutoload.ViewModel, ".ctor", typeof(DevAutoload), "AfterCreated",

@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    vesper.exe: the command line for coding agents and her background jobs (framework-dependent .NET 9: every Space
+    Engineers 2 player has the runtime, the game needs it). In this repo `vesper.cmd` builds and runs it; the release
+    zip ships it next to the plugin DLLs, which it shares.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>vesper</AssemblyName>
+    <RootNamespace>Vesper.Cli</RootNamespace>
+    <StartupObject>Vesper.Cli.Program</StartupObject>
+    <!-- A newer .NET runs it too when .NET 9 is gone. -->
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Vesper.Cli.Tests" />
+    <!-- Python-compatible behaviour (Py, PyPath, the Python-named errors) and JSON (PyJson, JsonDict) live in Vesper.Core. -->
+    <Using Include="Vesper.Core" />
+    <Using Include="Vesper.Core.Json" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Vesper.Core\Vesper.Core.csproj" />
+    <ProjectReference Include="..\Vesper.Companion\Vesper.Companion.csproj" />
+    <ProjectReference Include="..\Vesper.Voice\Vesper.Voice.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The se2-vesper agent skill (skill/se2-vesper), for `vesper install-skill` outside a checkout (in one it
+         copies the source). -->
+    <EmbeddedResource Include="..\..\skill\se2-vesper\**\*" LogicalName="skill/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

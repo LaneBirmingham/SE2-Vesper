@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Vesper.Core\Vesper.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The fixture blueprints and spec shared by the tests (tests/fixtures), linked into the output. -->
+    <None Include="..\fixtures\blueprints\**\*" Link="fixtures\blueprints\%(RecursiveDir)%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\fixtures\grasshopper_spec.json" Link="fixtures\grasshopper_spec.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Golden values captured from CPython 3.13 (float repr, str.format, json.dumps) and xxh64: the formats Vesper's
+         files and CLI output keep. -->
+    <None Include="Data\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

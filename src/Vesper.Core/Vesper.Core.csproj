@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Blueprint and world files (VR3B codec, type model, blueprint, world, spec, catalog) and the Vesper Link pipe client. -->
+  <PropertyGroup>
+    <RootNamespace>Vesper.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Vesper.Core.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Type layouts imported into blueprints that lack them (Schemas.cs; Data/schema_library.json says which game
+         versions they came from). -->
+    <EmbeddedResource Include="Data\schema_library.typetable" LogicalName="Vesper.Core.schema_library.typetable" />
+    <!-- Toolbar actions per block (Game/Actions.cs), written by tools/GameMetadataExtractor. -->
+    <EmbeddedResource Include="Data\game_metadata.json" LogicalName="Vesper.Core.game_metadata.json" />
+    <None Remove="Data\**" />
+    <None Include="Data\schema_library.json" />
+  </ItemGroup>
+</Project>

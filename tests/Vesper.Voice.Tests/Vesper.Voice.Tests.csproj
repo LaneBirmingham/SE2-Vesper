@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Vesper.Voice tests. Never the speakers or the microphone: fake capture, NullOutput. The round-trip tests use
+    the real models in the models folder and are skipped while they are not downloaded (the smoke tool's
+    "download" command fetches them).
+  -->
+  <PropertyGroup>
+    <RestoreAdditionalProjectSources>https://api.nuget.org/v3/index.json</RestoreAdditionalProjectSources>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Vesper.Voice\Vesper.Voice.csproj" />
+    <!-- Built first; the native-load test runs it as a separate process. -->
+    <ProjectReference Include="..\Vesper.Voice.LoadHost\Vesper.Voice.LoadHost.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Xunit.SkippableFact" Version="1.5.23" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Like the code under test: WASAPI, Windows only. -->
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+      <_Parameter1>windows</_Parameter1>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>LoadHost</_Parameter1>
+      <_Parameter2>$(MSBuildThisFileDirectory)..\Vesper.Voice.LoadHost\bin\$(Configuration)\$(TargetFramework)\Vesper.Voice.LoadHost.dll</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Fails a test when a faulted task went unobserved (fatal in the game): tests/Shared. -->
+    <Compile Include="..\Shared\NoUnobservedTasks.cs" Link="NoUnobservedTasks.cs" />
+  </ItemGroup>
+</Project>

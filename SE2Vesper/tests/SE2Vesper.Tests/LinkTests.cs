@@ -225,4 +225,72 @@ public class LinkTests
         var status = await Call("""{"method": "link.status"}""");
         Assert.True(status.GetProperty("result").GetProperty("simulating").GetBoolean());
     }
+
+    [Fact]
+    public async Task A_request_line_is_capped_while_it_is_read()
+    {
+        // Read whole before (ReadLineAsync), one line without a newline could grow until the game ran out of memory.
+        var big = new string('x', 5000);
+        var data = Encoding.UTF8.GetBytes($"first\r\n{big}\nsecond\n{new string('y', 100)}\nlast");
+        var reader = new PipeServer.LineReader(new TrickleStream(data, 700), max: 1000);
+        Assert.Equal(("first", false), await reader.ReadLineAsync(default)); // CRLF: the CR goes too
+        Assert.Equal(((string?)null, true), await reader.ReadLineAsync(default)); // too long: skipped to its newline
+        Assert.Equal(("second", false), await reader.ReadLineAsync(default));
+        Assert.Equal((new string('y', 100), false), await reader.ReadLineAsync(default));
+        Assert.Equal(("last", false), await reader.ReadLineAsync(default)); // the end of the stream ends a line
+        Assert.Equal(((string?)null, false), await reader.ReadLineAsync(default));
+
+        var endless = new PipeServer.LineReader(new TrickleStream(Encoding.UTF8.GetBytes(big), 64), max: 1000);
+        Assert.Equal(((string?)null, true), await endless.ReadLineAsync(default)); // cut off mid-line at the end
+        Assert.Equal(((string?)null, false), await endless.ReadLineAsync(default));
+    }
+
+    [Fact]
+    public async Task A_line_too_large_is_answered_and_the_connection_goes_on()
+    {
+        using var host = new LinkHost("test", _ => { });
+        string name = $"se2-vesper-test-{Guid.NewGuid():N}";
+        using var server = new PipeServer(name, host.Handle, _ => { });
+        server.Start();
+        using var client = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
+        await client.ConnectAsync(5000);
+        using var reader = new StreamReader(client, new UTF8Encoding(false), false, 4096, leaveOpen: true);
+        using var writer = new StreamWriter(client, new UTF8Encoding(false), 1 << 16, leaveOpen: true) { AutoFlush = true, NewLine = "\n" };
+        await writer.WriteLineAsync(new string('x', PipeServer.MaxLine + 10));
+        var tooBig = JsonDocument.Parse((await reader.ReadLineAsync())!).RootElement;
+        Assert.False(tooBig.GetProperty("ok").GetBoolean());
+        Assert.Contains("too large", tooBig.GetProperty("error").GetString());
+        await writer.WriteLineAsync("""{"id": 2, "method": "link.ping"}""");
+        var pong = JsonDocument.Parse((await reader.ReadLineAsync())!).RootElement;
+        Assert.True(pong.GetProperty("ok").GetBoolean());
+    }
+
+    /// <summary>Hands out its bytes a few at a time, as a pipe does.</summary>
+    sealed class TrickleStream(byte[] data, int step) : Stream
+    {
+        int _at;
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken ct) =>
+            Task.FromResult(Read(buffer, offset, count));
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default)
+        {
+            var n = System.Math.Min(System.Math.Min(step, buffer.Length), data.Length - _at);
+            data.AsMemory(_at, n).CopyTo(buffer);
+            _at += n;
+            return ValueTask.FromResult(n);
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => ReadAsync(buffer.AsMemory(offset, count)).Result;
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => data.Length;
+        public override long Position { get => _at; set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
 }

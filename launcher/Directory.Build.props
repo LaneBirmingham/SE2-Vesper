@@ -3,17 +3,18 @@
     SE2 Launcher: starts Space Engineers 2 through Steam with the chosen game plugins (Vesper Link, the Kontrol
     adapter VBind drives) passed on the game's own -plugins: launch argument. Nothing in the game folder changes.
   -->
+  <!-- SE2 Vesper's one version (the repo's version.props). -->
+  <Import Project="..\version.props" />
   <PropertyGroup>
     <TargetFramework>net9.0-windows</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>0.1.0</Version>
     <Authors>Lane Birmingham</Authors>
     <Product>SE2 Launcher</Product>
   </PropertyGroup>
   <ItemGroup>
-    <!-- The SE2-Vesper checkout this was built from: where "Rebuild" runs `uv run vesper link install`. -->
+    <!-- The SE2-Vesper checkout this was built from: where Build / Update / Rebuild run `vesper.cmd link install`. -->
     <AssemblyMetadata Include="RepoRoot" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))" />
   </ItemGroup>
 </Project>

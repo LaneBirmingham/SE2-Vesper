@@ -60,13 +60,19 @@ public class HoloControlsTests
         Assert.Equal(buttons.Count * 4, plain);
         Assert.Contains(sink.Labels, l => l == HoloControls.Hint);
         Assert.True(HoloControls.Draw(buttons, HoloControl.ZoomIn, null, 1, new Recorder()) > plain, "the hovered button is filled");
+        // every button sits on a backing drawn before its outline, so the hologram behind it does not show through
+        Assert.Equal(buttons.Count, sink.Order.Count(o => o == "fill"));
+        Assert.All(sink.Order.Select((o, i) => (o, i)).Where(x => x.o == "fill"), x => Assert.Equal("line", sink.Order[x.i + 1]));
     }
 
     private sealed class Recorder : IHoloSink
     {
         public readonly List<string> Labels = [];
+        public readonly List<string> Order = [];
 
-        public void Line(V3 a, HoloColor colorA, V3 b, HoloColor colorB, float width) { }
+        public void Line(V3 a, HoloColor colorA, V3 b, HoloColor colorB, float width) => Order.Add("line");
+
+        public void Fill(V3 p0, V3 p1, V3 p2, V3 p3, HoloColor color) => Order.Add("fill");
 
         public void Label(V3 position, string text, HoloColor color, double height) => Labels.Add(text);
     }
