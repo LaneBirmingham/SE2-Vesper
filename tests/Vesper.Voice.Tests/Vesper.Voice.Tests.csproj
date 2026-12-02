@@ -25,4 +25,8 @@
       <_Parameter2>$(MSBuildThisFileDirectory)..\Vesper.Voice.LoadHost\bin\$(Configuration)\$(TargetFramework)\Vesper.Voice.LoadHost.dll</_Parameter2>
     </AssemblyAttribute>
   </ItemGroup>
+  <ItemGroup>
+    <!-- Fails a test when a faulted task went unobserved (fatal in the game): tests/Shared. -->
+    <Compile Include="..\Shared\NoUnobservedTasks.cs" Link="NoUnobservedTasks.cs" />
+  </ItemGroup>
 </Project>

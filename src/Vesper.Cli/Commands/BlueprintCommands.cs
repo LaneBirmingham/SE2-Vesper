@@ -648,6 +648,14 @@ internal static class BlueprintCommands
         var src = !string.IsNullOrEmpty(backup) ? PyPath.Norm(backup) : bks.Count > 0 ? bks[0] : null;
         if (src is null || !File.Exists(Path.Combine(src, Types.GridFile)))
             throw new BlueprintException($"no backup to restore for {PyPath.Name(folder)}");
+        try
+        {
+            Core.Vrb.Document.Decode(File.ReadAllBytes(Path.Combine(src, Types.GridFile))); // never put back a file we cannot read
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            throw new BlueprintException($"not restored: {PyPath.Join(src, Types.GridFile)} cannot be read ({e.Message})");
+        }
         var safety = Blueprint.Open(folder).Backup();
         foreach (var f in new[] { Types.GridFile, ".container-info" })
         {

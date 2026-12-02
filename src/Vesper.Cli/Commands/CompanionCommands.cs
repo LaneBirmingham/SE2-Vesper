@@ -180,6 +180,8 @@ public static class CompanionCommands
             FetchModels(cli, cfg); // --models alone: no settings to show or save
             return;
         }
+        // before a key is stored for it: the key goes with every request, so never to a plain-http internet host
+        if (a.Str("api_base") is { } apiBase && Endpoints.BaseProblem(apiBase.Trim()) is { } bad) throw new PyValueError(bad);
         foreach (var name in chat)
             if (a.Str(name) is { } v) cfg.Set(name, v.Trim());
         if (a.Str("key_file") is { } keyFile)

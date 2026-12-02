@@ -16,6 +16,11 @@ internal sealed record HttpResponseData(int Status, byte[]? Body = null, string?
 
 internal delegate Task<HttpResponseData> HttpHandler(HttpRequestData request, CancellationToken ct);
 
+/// <summary>Looks at a request before its body is read (method, path, query and headers; the body is empty): a
+/// response refuses it there, so nothing is buffered for a caller without the token; null lets it on to the
+/// handler.</summary>
+internal delegate HttpResponseData? HttpGate(HttpRequestData head);
+
 /// <summary>A small HTTP server on 127.0.0.1 (a random free port) for her MCP tool server.</summary>
 internal interface ILocalHttpServer : IAsyncDisposable
 {
@@ -27,7 +32,8 @@ internal interface ILocalHttpServer : IAsyncDisposable
 
 internal static class LocalHttp
 {
-    /// <summary>The largest request body taken (her tool calls and the settings page send a few KB).</summary>
+    /// <summary>The largest request body taken by default (her tool calls and the settings page send a few KB, and
+    /// each server sets its own, smaller limit).</summary>
     internal const int MaxBody = 16 * 1024 * 1024;
 
     /// <summary>Serves on 127.0.0.1: HttpListener (http.sys; a loopback address needs no URL reservation, checked
@@ -35,8 +41,12 @@ internal static class LocalHttp
     /// TcpListener, which is all the MCP client needs.</summary>
     /// <param name="port">The port to try first (0: any free one); when it is taken, the next ones
     /// (<paramref name="tries"/> in all), then any free one.</param>
-    public static ILocalHttpServer Start(HttpHandler handler, bool tryHttpListener = true, int port = 0, int tries = 1)
+    /// <param name="gate">Checks each request before its body is read (its token, its origin).</param>
+    /// <param name="maxBody">The largest body taken; a bigger one is refused (413) without being buffered.</param>
+    public static ILocalHttpServer Start(HttpHandler handler, bool tryHttpListener = true, int port = 0, int tries = 1,
+        HttpGate? gate = null, int maxBody = MaxBody)
     {
+        var o = new Serving(handler, gate, maxBody);
         var useHttpSys = tryHttpListener && HttpListener.IsSupported;
         if (port > 0)
         {
@@ -49,7 +59,7 @@ internal static class LocalHttp
                 {
                     try
                     {
-                        return new HttpListenerServer(handler, p);
+                        return new HttpListenerServer(o, p);
                     }
                     catch (HttpListenerException e) when (e.ErrorCode is 32 or 183) // taken meanwhile
                     {
@@ -62,7 +72,7 @@ internal static class LocalHttp
                 }
                 try
                 {
-                    return new TcpServer(handler, p);
+                    return new TcpServer(o, p);
                 }
                 catch (SocketException)
                 {
@@ -76,7 +86,7 @@ internal static class LocalHttp
             {
                 try
                 {
-                    return new HttpListenerServer(handler, FreePort());
+                    return new HttpListenerServer(o, FreePort());
                 }
                 catch (HttpListenerException e) when (e.ErrorCode is 32 or 183) // the port was taken meanwhile
                 {
@@ -91,7 +101,24 @@ internal static class LocalHttp
                 }
             }
         }
-        return new TcpServer(handler);
+        return new TcpServer(o);
+    }
+
+    /// <summary>What both servers do with a request.</summary>
+    sealed record Serving(HttpHandler Handler, HttpGate? Gate, int MaxBody);
+
+    /// <summary>A body of at most <paramref name="max"/> bytes; null (and the rest left unread) when it is bigger.</summary>
+    static async Task<byte[]?> ReadBodyAsync(Stream s, int max, CancellationToken ct)
+    {
+        using var ms = new MemoryStream();
+        var buf = new byte[16 * 1024];
+        int n;
+        while ((n = await s.ReadAsync(buf, ct)) > 0)
+        {
+            if (ms.Length + n > max) return null;
+            ms.Write(buf, 0, n);
+        }
+        return ms.ToArray();
     }
 
     static int FreePort()
@@ -153,18 +180,18 @@ internal static class LocalHttp
     sealed class HttpListenerServer : ILocalHttpServer
     {
         readonly HttpListener _listener = new();
-        readonly HttpHandler _handler;
+        readonly Serving _o;
         readonly CancellationTokenSource _stop = new();
         readonly Task _loop;
 
-        public HttpListenerServer(HttpHandler handler, int port)
+        public HttpListenerServer(Serving o, int port)
         {
-            _handler = handler;
+            _o = o;
             Port = port;
             _listener.Prefixes.Add($"http://127.0.0.1:{port}/");
             _listener.IgnoreWriteExceptions = true;
             _listener.Start();
-            _loop = Task.Run(AcceptAsync);
+            _loop = Task.Run(AcceptAsync).Observe();
         }
 
         public int Port { get; }
@@ -183,7 +210,7 @@ internal static class LocalHttp
                 {
                     break; // stopped
                 }
-                _ = Task.Run(() => ServeAsync(ctx));
+                Task.Run(() => ServeAsync(ctx)).Forget();
             }
         }
 
@@ -191,29 +218,26 @@ internal static class LocalHttp
         {
             try
             {
-                using var ms = new MemoryStream();
-                if (ctx.Request.ContentLength64 <= MaxBody)
-                    await ctx.Request.InputStream.CopyToAsync(ms, _stop.Token);
-                if (ctx.Request.ContentLength64 > MaxBody || ms.Length > MaxBody)
+                var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var k in ctx.Request.Headers.AllKeys)
+                    if (k is not null) headers[k] = ctx.Request.Headers[k] ?? "";
+                var head = new HttpRequestData(ctx.Request.HttpMethod, ctx.Request.Url?.AbsolutePath ?? "/", headers, [],
+                    ctx.Request.Url?.Query ?? "");
+                // who it is and how big it is come first: nothing is buffered for a request that is refused anyway
+                if (_o.Gate?.Invoke(head) is { } refused)
+                {
+                    await SendAsync(ctx.Response, refused);
+                    return;
+                }
+                var body = ctx.Request.ContentLength64 > _o.MaxBody ? null
+                    : await ReadBodyAsync(ctx.Request.InputStream, _o.MaxBody, _stop.Token);
+                if (body is null)
                 {
                     ctx.Response.StatusCode = 413;
                     ctx.Response.Close();
                     return;
                 }
-                var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var k in ctx.Request.Headers.AllKeys)
-                    if (k is not null) headers[k] = ctx.Request.Headers[k] ?? "";
-                var req = new HttpRequestData(ctx.Request.HttpMethod, ctx.Request.Url?.AbsolutePath ?? "/", headers, ms.ToArray(),
-                    ctx.Request.Url?.Query ?? "");
-                var res = await Safe(_handler, req, _stop.Token);
-                var r = ctx.Response;
-                r.StatusCode = res.Status;
-                if (res.ContentType is not null) r.ContentType = res.ContentType;
-                foreach (var (k, v) in res.Headers ?? new Dictionary<string, string>()) r.Headers[k] = v;
-                var body = res.Body ?? [];
-                r.ContentLength64 = body.Length;
-                if (body.Length > 0) await r.OutputStream.WriteAsync(body, _stop.Token);
-                r.Close();
+                await SendAsync(ctx.Response, await Safe(_o.Handler, head with { Body = body }, _stop.Token));
             }
             catch (Exception)
             {
@@ -228,6 +252,17 @@ internal static class LocalHttp
             }
         }
 
+        async Task SendAsync(HttpListenerResponse r, HttpResponseData res)
+        {
+            r.StatusCode = res.Status;
+            if (res.ContentType is not null) r.ContentType = res.ContentType;
+            foreach (var (k, v) in res.Headers ?? new Dictionary<string, string>()) r.Headers[k] = v;
+            var body = res.Body ?? [];
+            r.ContentLength64 = body.Length;
+            if (body.Length > 0) await r.OutputStream.WriteAsync(body, _stop.Token);
+            r.Close();
+        }
+
         public async ValueTask DisposeAsync()
         {
             _stop.Cancel();
@@ -240,9 +275,13 @@ internal static class LocalHttp
             {
                 // already down
             }
-            await _loop.WaitAsync(TimeSpan.FromSeconds(2)).ContinueWith(_ => { });
+            await Settle(_loop);
         }
     }
+
+    /// <summary>Waits up to 2 s for a server's accept loop. Not WaitAsync(..).ContinueWith(_ => { }): that leaves
+    /// WaitAsync's own TimeoutException unobserved, which ends the game.</summary>
+    static Task Settle(Task loop) => Background.SettleAsync(TimeSpan.FromSeconds(2), loop);
 
     /// <summary>HTTP/1.1 on a socket: keep-alive, Content-Length or chunked request bodies, one request at a time
     /// per connection.</summary>
@@ -250,18 +289,18 @@ internal static class LocalHttp
     {
         const int MaxHead = 64 * 1024;
         readonly TcpListener _listener;
-        readonly HttpHandler _handler;
+        readonly Serving _o;
         readonly CancellationTokenSource _stop = new();
         readonly Task _loop;
         readonly List<TcpClient> _clients = [];
 
-        public TcpServer(HttpHandler handler, int port = 0)
+        public TcpServer(Serving o, int port = 0)
         {
-            _handler = handler;
+            _o = o;
             _listener = new TcpListener(IPAddress.Loopback, port) { ExclusiveAddressUse = true };
             _listener.Start();
             Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
-            _loop = Task.Run(AcceptAsync);
+            _loop = Task.Run(AcceptAsync).Observe();
         }
 
         public int Port { get; }
@@ -281,7 +320,7 @@ internal static class LocalHttp
                     break;
                 }
                 lock (_clients) _clients.Add(c);
-                _ = Task.Run(() => ServeAsync(c));
+                Task.Run(() => ServeAsync(c)).Forget();
             }
         }
 
@@ -310,6 +349,24 @@ internal static class LocalHttp
                             var colon = h.IndexOf(':');
                             if (colon > 0) headers[h[..colon].Trim()] = h[(colon + 1)..].Trim();
                         }
+                        var path = parts[1];
+                        var query = "";
+                        var q = path.IndexOf('?');
+                        if (q >= 0)
+                        {
+                            query = path[q..];
+                            path = path[..q];
+                        }
+                        var head = new HttpRequestData(parts[0], path, headers, [], query);
+                        var close = parts[2] == "HTTP/1.0"
+                                    || (headers.TryGetValue("Connection", out var conn) && conn.Equals("close", StringComparison.OrdinalIgnoreCase));
+                        // who it is comes before the body: nothing is buffered for a request that is refused anyway
+                        // (and the connection closes, its body unread)
+                        if (_o.Gate?.Invoke(head) is { } refused)
+                        {
+                            await WriteAsync(client, refused, close: true, ct);
+                            return;
+                        }
                         byte[] body;
                         if (headers.TryGetValue("Transfer-Encoding", out var te) && te.Contains("chunked", StringComparison.OrdinalIgnoreCase))
                         {
@@ -319,7 +376,11 @@ internal static class LocalHttp
                                 var sizeLine = await r.LineAsync(ct) ?? throw new IOException("closed in a chunk");
                                 var size = Convert.ToInt32(sizeLine.Split(';')[0].Trim(), 16);
                                 if (size == 0) break;
-                                if (ms.Length + size > MaxBody) return;
+                                if (size < 0 || ms.Length + size > _o.MaxBody)
+                                {
+                                    await WriteAsync(client, new HttpResponseData(413), close: true, ct);
+                                    return;
+                                }
                                 ms.Write(await r.BytesAsync(size, ct));
                                 await r.LineAsync(ct);
                             }
@@ -332,30 +393,15 @@ internal static class LocalHttp
                         else
                         {
                             var len = headers.TryGetValue("Content-Length", out var cl) && int.TryParse(cl, out var n) ? n : 0;
-                            if (len > MaxBody) return;
+                            if (len < 0 || len > _o.MaxBody)
+                            {
+                                await WriteAsync(client, new HttpResponseData(413), close: true, ct);
+                                return;
+                            }
                             body = len > 0 ? await r.BytesAsync(len, ct) : [];
                         }
-                        var path = parts[1];
-                        var query = "";
-                        var q = path.IndexOf('?');
-                        if (q >= 0)
-                        {
-                            query = path[q..];
-                            path = path[..q];
-                        }
-                        var res = await Safe(_handler, new HttpRequestData(parts[0], path, headers, body, query), ct);
-                        var close = parts[2] == "HTTP/1.0"
-                                    || (headers.TryGetValue("Connection", out var conn) && conn.Equals("close", StringComparison.OrdinalIgnoreCase));
-                        var head = new StringBuilder($"HTTP/1.1 {res.Status} {Reason(res.Status)}\r\n");
-                        if (res.ContentType is not null) head.Append($"Content-Type: {res.ContentType}\r\n");
-                        foreach (var (k, v) in res.Headers ?? new Dictionary<string, string>()) head.Append($"{k}: {v}\r\n");
-                        var payload = res.Body ?? [];
-                        head.Append($"Content-Length: {payload.Length}\r\n");
-                        head.Append(close ? "Connection: close\r\n\r\n" : "Connection: keep-alive\r\n\r\n");
-                        var stream = client.GetStream();
-                        await stream.WriteAsync(Encoding.ASCII.GetBytes(head.ToString()), ct);
-                        if (payload.Length > 0) await stream.WriteAsync(payload, ct);
-                        await stream.FlushAsync(ct);
+                        var res = await Safe(_o.Handler, head with { Body = body }, ct);
+                        await WriteAsync(client, res, close, ct);
                         if (close) return;
                     }
                 }
@@ -370,6 +416,20 @@ internal static class LocalHttp
             }
         }
 
+        static async Task WriteAsync(TcpClient client, HttpResponseData res, bool close, CancellationToken ct)
+        {
+            var head = new StringBuilder($"HTTP/1.1 {res.Status} {Reason(res.Status)}\r\n");
+            if (res.ContentType is not null) head.Append($"Content-Type: {res.ContentType}\r\n");
+            foreach (var (k, v) in res.Headers ?? new Dictionary<string, string>()) head.Append($"{k}: {v}\r\n");
+            var payload = res.Body ?? [];
+            head.Append($"Content-Length: {payload.Length}\r\n");
+            head.Append(close ? "Connection: close\r\n\r\n" : "Connection: keep-alive\r\n\r\n");
+            var stream = client.GetStream();
+            await stream.WriteAsync(Encoding.ASCII.GetBytes(head.ToString()), ct);
+            if (payload.Length > 0) await stream.WriteAsync(payload, ct);
+            await stream.FlushAsync(ct);
+        }
+
         public async ValueTask DisposeAsync()
         {
             _stop.Cancel();
@@ -379,7 +439,7 @@ internal static class LocalHttp
                 foreach (var c in _clients) c.Dispose();
                 _clients.Clear();
             }
-            await _loop.WaitAsync(TimeSpan.FromSeconds(2)).ContinueWith(_ => { });
+            await Settle(_loop);
         }
 
         sealed class Reader(Stream s)

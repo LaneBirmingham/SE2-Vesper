@@ -127,6 +127,23 @@ public sealed class BlueprintCliTests : IDisposable
         Assert.Equal(["Lift"], ((List<object?>)groups!).Select(g => (string)At(g, "path")!)); // the state before the rename
     }
 
+    [Fact]
+    public void RestoreRefusesABackupItCannotRead()
+    {
+        // never put back a file the codec cannot read: the game could not load the blueprint either
+        var grid = Path.Combine(_data, "AppData", "Blueprints", "Grasshopper 1", "grid.json.vrb");
+        var before = File.ReadAllBytes(grid);
+        var backups = Path.Combine(_data, "VesperBackups");
+        var bk = Path.Combine(backups, "Grasshopper 1-20260101-000000");
+        Directory.CreateDirectory(bk);
+        File.WriteAllBytes(Path.Combine(bk, "grid.json.vrb"), [.. before.Take(before.Length / 2)]);
+        var (code, rep) = J("restore", "Grasshopper 1");
+        Assert.Equal(1, code);
+        Assert.Contains("cannot be read", (string)At(rep, "error")!);
+        Assert.Equal(before, File.ReadAllBytes(grid));
+        Assert.Equal([bk], Directory.GetDirectories(backups)); // not even the safety copy
+    }
+
     [CatalogFact]
     public void DryRunAndCopy()
     {

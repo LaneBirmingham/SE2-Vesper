@@ -62,8 +62,15 @@ public sealed class CompanionOptions
     /// <see cref="BrainUnavailableException"/>. The game's host does: the player fixes it on the settings page.</summary>
     public bool KeepRunningWithoutBrain { get; init; }
 
+    /// <summary>The endpoint a key in the environment (VESPER_API_KEY) is for; null: the settings' api_base now.
+    /// A host that restarts her with changed settings keeps the one it started with (<see cref="Config.ApiKey"/>).</summary>
+    public string? EnvKeyBase { get; init; }
+
     /// <summary>Tests: a chat backend instead of the one the settings pick.</summary>
     internal IBrain? Brain { get; init; }
+
+    /// <summary>Tests: makes the in-game chat line (default: a <see cref="TypeCapture"/> on the real keyboard).</summary>
+    internal Func<Action<string, string>, int?, TypeCapture>? ChatLine { get; init; }
 }
 
 /// <summary>
@@ -166,8 +173,13 @@ public sealed class Companion : IAsyncDisposable, IDisposable
         if (_main is not null) throw new InvalidOperationException("Vesper is already started");
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
         if (_o.ClaimInstance) _instance = CompanionInstance.Claim(Paths.PidFile);
-        _main = _loop.Start(() => MainAsync(untilIdle));
+        // observed from the start: a host that stops waiting for her (StopAsync's bounded wait) must not leave a
+        // fault of hers unobserved, which ends the game; awaiting Completion still sees it
+        _main = _loop.Start(() => MainAsync(untilIdle)).Observe();
     }
+
+    /// <summary>Tests: a key press or release, as the key watcher reports it.</summary>
+    internal void Key(string name, bool down) => _inputs.Writer.TryWrite(("key", (name, down)));
 
     /// <summary>A line typed to her (a settings page, a terminal): like the chat line, / commands included.</summary>
     public void Send(string text) => _inputs.Writer.TryWrite(("typed", ("submit", text)));
@@ -235,7 +247,14 @@ public sealed class Companion : IAsyncDisposable, IDisposable
             _stop.Cancel();
             return;
         }
-        StopAsync().Wait(TimeSpan.FromSeconds(12));
+        try
+        {
+            StopAsync().Observe().Wait(TimeSpan.FromSeconds(12));
+        }
+        catch (Exception)
+        {
+            // stopped, one way or another
+        }
     }
 
     // ------------------------------------------------------------------ output
@@ -629,7 +648,12 @@ public sealed class Companion : IAsyncDisposable, IDisposable
         if (ch.ContainsKey("paused"))
         {
             Hud.Paused = Cfg.Paused;
-            if (Cfg.Paused && _mic is { Recording: true } mic) mic.End();
+            if (Cfg.Paused && _mic is { Recording: true } mic)
+            {
+                mic.End(); // unheard; the HUD leaves "listening" with it
+                Hud.State.Mode = "idle";
+                Hud.State.Level = 0;
+            }
             Hud.Touch();
         }
         if (ch.Count > 0 && save)
@@ -713,7 +737,7 @@ public sealed class Companion : IAsyncDisposable, IDisposable
         if (name == "settings" && _o.OpenSettings is { } open)
         {
             // the browser takes a moment to come up: never on her thread
-            _ = Task.Run(() =>
+            Task.Run(() =>
             {
                 try
                 {
@@ -723,7 +747,7 @@ public sealed class Companion : IAsyncDisposable, IDisposable
                 {
                     Report("system", $"could not open the settings page: {e.Message}");
                 }
-            });
+            }).Forget();
             summary += "  \u00B7  settings page opening in your browser";
         }
         return summary;
@@ -818,7 +842,8 @@ public sealed class Companion : IAsyncDisposable, IDisposable
         catch (ArgumentException)
         {
         }
-        var cap = new TypeCapture((kind, text) => _inputs.Writer.TryWrite(("typed", (kind, text))), closeVk);
+        Action<string, string> onEvent = (kind, text) => _inputs.Writer.TryWrite(("typed", (kind, text)));
+        var cap = _o.ChatLine?.Invoke(onEvent, closeVk) ?? new TypeCapture(onEvent, closeVk);
         _typing = cap;
         if (!cap.Start())
         {
@@ -856,6 +881,12 @@ public sealed class Companion : IAsyncDisposable, IDisposable
             return null;
         }
         if (_typing is not null) CloseTyping();
+        if (kind == TypeCapture.Lost)
+        {
+            SayLine("system", "the chat line closed: Windows stopped passing it the keys (press the chat key to type again)");
+            Set(note: "chat line closed: press the chat key again");
+            return null;
+        }
         text = text.Trim();
         if (kind != "submit" || text.Length == 0) return null;
         if (text.StartsWith('/'))
@@ -1038,7 +1069,8 @@ public sealed class Companion : IAsyncDisposable, IDisposable
         {
             try
             {
-                _brain ??= _o.Brain ?? BrainFactory.Make(Cfg, Tools(), SnapshotAsync, Paths, _o.Credentials, _children);
+                _brain ??= _o.Brain ?? BrainFactory.Make(Cfg, Tools(), SnapshotAsync, Paths, _o.Credentials, _children,
+                    envKeyBase: _o.EnvKeyBase);
             }
             catch (BrainUnavailableException e) when (_o.KeepRunningWithoutBrain)
             {
@@ -1122,6 +1154,22 @@ public sealed class Companion : IAsyncDisposable, IDisposable
         }
     }
 
+    /// <summary>What one input that failed leaves behind is put right: said in the log and on the HUD, a recording
+    /// still running ended, the HUD back to idle.</summary>
+    void Recover(Exception e)
+    {
+        SayLine("error", $"{ErrorNames.Of(e)}: {e.Message}");
+        try
+        {
+            if (_mic is { Recording: true } m) m.End();
+        }
+        catch (Exception)
+        {
+            // the microphone is what failed: it starts over on the next press
+        }
+        Set(mode: "idle", level: 0.0, note: Py.Head($"that did not work: {e.Message}", 120));
+    }
+
     async Task ServeAsync(bool untilIdle, CancellationToken ct)
     {
         SayLine("system", $"talking through {_brain!.Label}");
@@ -1172,7 +1220,7 @@ public sealed class Companion : IAsyncDisposable, IDisposable
         {
             var t = ConverseAsync(text, isEvent, talkStop.Token);
             talks.Add(t);
-            _ = Untrack(t);
+            Untrack(t).Forget();
         }
 
         async Task Untrack(Task t)
@@ -1186,81 +1234,102 @@ public sealed class Companion : IAsyncDisposable, IDisposable
             while (true)
             {
                 var (kind, val) = await _inputs.Reader.ReadAsync(ct);
-                if (kind == "eof")
+                try
                 {
-                    if (!untilIdle) break;
-                    // wait for running turns and jobs, then their reports
-                    while (talks.Count > 0 || Jobs.Active().Count > 0 || _inputs.Reader.Count > 0)
+                    if (kind == "eof")
                     {
-                        if (_inputs.Reader.TryRead(out var next) && next.Kind is "text" or "event")
-                            Talk((string)next.Val!, next.Kind == "event");
-                        await Task.Delay(200, ct);
+                        if (!untilIdle) break;
+                        // wait for running turns and jobs, then their reports
+                        while (talks.Count > 0 || Jobs.Active().Count > 0 || _inputs.Reader.Count > 0)
+                        {
+                            if (_inputs.Reader.TryRead(out var next) && next.Kind is "text" or "event")
+                                Talk((string)next.Val!, next.Kind == "event");
+                            await Task.Delay(200, ct);
+                        }
+                        _graceful = true;
+                        break;
                     }
-                    _graceful = true;
-                    break;
-                }
-                if (kind == "typed")
-                {
-                    var (tk, tt) = ((string, string))val!;
-                    var text = Typed(tk, tt);
-                    if (text is "/off" or "/on")
+                    if (kind == "typed")
                     {
-                        var note = await SwitchAllAsync(text == "/on", ct);
-                        SayLine("system", note);
-                        Set(note: note);
-                    }
-                    else if (text is not null && Cfg.Paused)
-                    {
-                        SayLine("system", "Vesper is switched off for a performance test: /on brings her back");
-                    }
-                    else if (text is not null)
-                    {
-                        Talk(text, false);
-                    }
-                    continue;
-                }
-                if (kind == "key")
-                {
-                    var (name, down) = ((string, bool))val!;
-                    if (name == "chat")
-                    {
-                        // open only: the line itself takes the key that closes it (it swallows the press, but the
-                        // same press may still show here just after it closed)
-                        if (down && _typing is null && Py.Now() - _typingClosed > 0.5) OpenTyping();
+                        var (tk, tt) = ((string, string))val!;
+                        var text = Typed(tk, tt);
+                        if (text is "/off" or "/on")
+                        {
+                            var note = await SwitchAllAsync(text == "/on", ct);
+                            SayLine("system", note);
+                            Set(note: note);
+                        }
+                        else if (text is not null && Cfg.Paused)
+                        {
+                            SayLine("system", "Vesper is switched off for a performance test: /on brings her back");
+                        }
+                        else if (text is not null)
+                        {
+                            Talk(text, false);
+                        }
                         continue;
                     }
-                    if (_typing is not null || Cfg.Paused) continue; // the keys belong to the line (or she is off)
-                    if (name == "hud" && down) Set(pinned: !Hud.State.Pinned);
-                    else if (name == "read" && down) Set(full: !Hud.State.Full);
-                    else if (name == "skip" && down) Skip();
-                    else if (name == "ptt" && _mic is null && down && _o.Voice is not null && _o.UseMicrophone)
-                        Set(note: "speech to text is still loading: type to me meanwhile");
-                    else if (name == "ptt" && _mic is { } mic)
+                    if (kind == "key")
                     {
-                        if (down)
+                        var (name, down) = ((string, bool))val!;
+                        if (name == "chat")
                         {
-                            Speaker?.Stop();
-                            mic.Begin();
-                            Set(mode: "listening", heard: "", reply: "", note: "");
+                            // open only: the line itself takes the key that closes it (it swallows the press, but the
+                            // same press may still show here just after it closed)
+                            if (down && _typing is null && Py.Now() - _typingClosed > 0.5) OpenTyping();
+                            continue;
                         }
-                        else
+                        if (name == "ptt" && !down && (_typing is not null || Cfg.Paused) && _mic is { Recording: true } held)
                         {
-                            var audio = await Task.Run(mic.End, ct);
-                            SaveUtterance(audio);
-                            Set(mode: "transcribing", level: 0.0);
-                            var stt = _stt;
-                            var heard = stt is null ? "" : await Task.Run(() => stt.Transcribe(audio), ct);
-                            if (heard.Length == 0)
+                            // Released while the chat line was open (or she was switched off): the recording ends
+                            // unheard. Dropped instead, it would run on with the HUD on "listening", and the next
+                            // press would send this old audio.
+                            await Task.Run(held.End, ct);
+                            Set(mode: "idle", level: 0.0);
+                            continue;
+                        }
+                        if (_typing is not null || Cfg.Paused) continue; // the keys belong to the line (or she is off)
+                        if (name == "hud" && down) Set(pinned: !Hud.State.Pinned);
+                        else if (name == "read" && down) Set(full: !Hud.State.Full);
+                        else if (name == "skip" && down) Skip();
+                        else if (name == "ptt" && _mic is null && down && _o.Voice is not null && _o.UseMicrophone)
+                            Set(note: "speech to text is still loading: type to me meanwhile");
+                        else if (name == "ptt" && _mic is { } mic)
+                        {
+                            if (down)
                             {
-                                Set(mode: "idle", note: "didn't catch that");
-                                continue;
+                                Speaker?.Stop();
+                                mic.Begin();
+                                Set(mode: "listening", heard: "", reply: "", note: "");
                             }
-                            Talk(heard, false);
+                            else
+                            {
+                                var audio = await Task.Run(mic.End, ct);
+                                SaveUtterance(audio);
+                                Set(mode: "transcribing", level: 0.0);
+                                var stt = _stt;
+                                var heard = stt is null ? "" : await Task.Run(() => stt.Transcribe(audio), ct);
+                                if (heard.Length == 0)
+                                {
+                                    Set(mode: "idle", note: "didn't catch that");
+                                    continue;
+                                }
+                                Talk(heard, false);
+                            }
                         }
+                        continue;
                     }
-                    continue;
+                    if (kind is "text" or "event") Talk((string)val!, kind == "event");
                 }
-                if (kind is "text" or "event") Talk((string)val!, kind == "event");
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception e)
+                {
+                    // One bad turn costs one turn (a microphone gone, speech to text failing), not her for the session.
+                    Recover(e);
+                }
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -1272,7 +1341,8 @@ public sealed class Companion : IAsyncDisposable, IDisposable
             background.Cancel();
             await Quietly(pump);
             await Quietly(watch);
-            foreach (var l in loads) await Quietly(l.WaitAsync(TimeSpan.FromSeconds(3))); // a load deaf to the cancel still lets her stop
+            // a load deaf to the cancel still lets her stop (observed, so its late end cannot end the game)
+            foreach (var l in loads) await Quietly(l.WaitOrAbandonAsync(TimeSpan.FromSeconds(3), null));
             CloseTyping();
             if (Speaker is { } sp)
             {
@@ -1290,7 +1360,7 @@ public sealed class Companion : IAsyncDisposable, IDisposable
             _stt?.Dispose();
             _stt = null;
             talkStop.Cancel();
-            foreach (var t in talks.ToList()) await Quietly(t.WaitAsync(TimeSpan.FromSeconds(5)));
+            foreach (var t in talks.ToList()) await Quietly(t.WaitOrAbandonAsync(TimeSpan.FromSeconds(5), null));
             await Jobs.CancelAllAsync();
             await Hud.StopAsync();
         }

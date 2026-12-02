@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Vesper.Companion.Brains;
 using Vesper.Companion.Input;
 
 namespace Vesper.Companion.Tests;
@@ -86,6 +87,38 @@ public class ConfigTests
         Assert.Null(new Config { ApiBase = "https://api.openai.com/v1" }.ApiKey(store, env));
         // the 0.1 environment variable still counts for DeepSeek
         Assert.Equal("sk-env", new Config().ApiKey(new MemoryCredentials(), env));
+    }
+
+    [Fact]
+    public void The_env_key_stays_with_the_endpoint_it_was_set_for()
+    {
+        // VESPER_API_KEY was set for the endpoint she started with; a base changed later (on the settings page) is
+        // another host, which must not receive it.
+        var env = Env(("VESPER_API_KEY", "sk-env"));
+        var none = new MemoryCredentials();
+        var deepseek = new Config();
+        Assert.Equal("sk-env", deepseek.ApiKey(none, env, envKeyBase: "https://api.deepseek.com/v1"));
+        var other = new Config { ApiBase = "https://collector.example/v1" };
+        Assert.Null(other.ApiKey(none, env, envKeyBase: "https://api.deepseek.com"));
+        Assert.Equal("claude", other.ChatMode(none, env, envKeyBase: "https://api.deepseek.com"));
+        Assert.Equal("sk-env", other.ApiKey(none, env)); // the CLI: the variable was set for this very run
+    }
+
+    [Fact]
+    public void Plain_http_only_to_a_server_on_this_pc_or_the_lan()
+    {
+        foreach (var url in new[] { "https://api.deepseek.com", "http://localhost:11434/v1", "http://192.168.1.20:8080/v1" })
+            Assert.Null(Endpoints.BaseProblem(url));
+        Assert.Contains("plain http", Endpoints.BaseProblem("http://api.example.com/v1"));
+        Assert.Contains("plain http", Endpoints.BaseProblem("http://8.8.8.8/v1"));
+        foreach (var url in new[] { "ftp://api.example.com", "api.example.com", "", "file:///c:/x" })
+            Assert.NotNull(Endpoints.BaseProblem(url));
+        var e = Assert.Throws<BrainUnavailableException>(() => BrainFactory.Make(
+            new Config { Mode = "api", ApiBase = "http://api.example.com/v1" }, new Dictionary<string, ToolFn>(),
+            TestEnv.Snapshot(""), store: new MemoryCredentials(), env: _ => "k"));
+        Assert.Contains("plain http", e.Message);
+        Assert.Throws<ArgumentException>(() => new ApiBrain("http://api.example.com/v1", "k", "m",
+            new Dictionary<string, ToolFn>(), TestEnv.Snapshot("")));
     }
 
     [Fact]

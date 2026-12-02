@@ -10,7 +10,8 @@
 // with an error result, "EXIT" exits without one, "SLEEP" starts a child of its own and hangs (for cancel and
 // timeout tests). FAKE_CLAUDE_RECORD names a file where it writes what it was started with.
 //
-// `auth status` answers signed in, or signed out when started with --signed-out (or FAKE_CLAUDE_SIGNED_OUT set).
+// `auth status` answers signed in, or signed out when started with --signed-out (or FAKE_CLAUDE_SIGNED_OUT set);
+// with --auth-hang <file> it never answers.
 
 using System.Diagnostics;
 using System.Text;
@@ -25,6 +26,13 @@ void Emit(JsonNode ev) => stdout.WriteLine(ev.ToJsonString());
 var auth = Array.IndexOf(args, "auth");
 if (auth >= 0 && auth + 1 < args.Length && args[auth + 1] == "status")
 {
+    // --auth-hang <file>: writes its pid there and never answers (a Claude Code stuck starting up)
+    if (Array.IndexOf(args, "--auth-hang") is var hang and >= 0 && hang + 1 < args.Length)
+    {
+        File.WriteAllText(args[hang + 1], Environment.ProcessId.ToString());
+        Thread.Sleep(TimeSpan.FromSeconds(60));
+        return 0;
+    }
     var signedOut = args.Contains("--signed-out") || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("FAKE_CLAUDE_SIGNED_OUT"));
     Emit(new JsonObject { ["loggedIn"] = !signedOut, ["authMethod"] = "claude.ai" });
     return 0;
@@ -107,7 +115,11 @@ while (stdin.ReadLine() is { } line)
     }
     else if (player.Contains("snapshot?"))
     {
-        TextBlock("Snapshot says: " + msg.Split('\n')[1]);
+        // the snapshot comes framed as game data: say so, and what is inside
+        var lines = msg.Split('\n');
+        TextBlock(lines[1].StartsWith("<<<GAME DATA", StringComparison.Ordinal)
+            ? "Snapshot says (as game data): " + lines[2]
+            : "Snapshot says: " + lines[1]);
     }
     else if (player.Contains("earlier?"))
     {

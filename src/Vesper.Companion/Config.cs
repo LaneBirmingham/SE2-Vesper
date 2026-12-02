@@ -206,10 +206,14 @@ public sealed class Config
     /// <summary>The endpoint's key: the environment variable, else the credential store's key for this endpoint's
     /// host. A key stored for one host is never sent to another; 0.1's DeepSeek key (its credential entry,
     /// DEEPSEEK_API_KEY) counts only while the endpoint is DeepSeek's.</summary>
-    public string? ApiKey(ICredentialStore? store = null, Func<string, string?>? env = null)
+    /// <param name="envKeyBase">The endpoint the environment variable's key is for: the api_base she started with.
+    /// The variable names no host, so it follows the same rule as a stored key: it goes only to that endpoint's host,
+    /// never to another base a settings change (or the settings page's test) points at. Null: this config's own.</param>
+    public string? ApiKey(ICredentialStore? store = null, Func<string, string?>? env = null, string? envKeyBase = null)
     {
         env ??= Environment.GetEnvironmentVariable;
-        if (!string.IsNullOrEmpty(ApiKeyEnv) && env(ApiKeyEnv) is { Length: > 0 } k) return k;
+        if (!string.IsNullOrEmpty(ApiKeyEnv) && env(ApiKeyEnv) is { Length: > 0 } k
+            && (envKeyBase is null || Endpoints.SameHost(envKeyBase, ApiBase))) return k;
         var deepseek = Endpoints.IsDeepseek(ApiBase);
         try
         {
@@ -226,8 +230,8 @@ public sealed class Config
     }
 
     /// <summary>"claude" or "api": what <see cref="Mode"/> means now ("auto" picks the endpoint only when its key is set).</summary>
-    public string ChatMode(ICredentialStore? store = null, Func<string, string?>? env = null) =>
-        Mode is "claude" or "api" ? Mode : ApiKey(store, env) is null ? "claude" : "api";
+    public string ChatMode(ICredentialStore? store = null, Func<string, string?>? env = null, string? envKeyBase = null) =>
+        Mode is "claude" or "api" ? Mode : ApiKey(store, env, envKeyBase) is null ? "claude" : "api";
 
     /// <summary>The fields every chat request carries besides the model, messages and tools.</summary>
     public JsonObject RequestParams()
@@ -386,6 +390,26 @@ public static class Endpoints
     {
         if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var u) || u.IsFile || string.IsNullOrEmpty(u.Host)) return "";
         return u.Host.Trim('[', ']').ToLowerInvariant();
+    }
+
+    /// <summary>Both URLs name the same host (where a key may go).</summary>
+    public static bool SameHost(string a, string b)
+    {
+        var ha = Host(a);
+        return ha.Length > 0 && ha == Host(b);
+    }
+
+    /// <summary>Why <paramref name="url"/> cannot be her chat endpoint, or null. An http(s) URL with a host, and https
+    /// unless the server is on this PC or the LAN: the key and the conversation go with every request, never in
+    /// clear text across the internet.</summary>
+    public static string? BaseProblem(string url)
+    {
+        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https") || u.Host.Length == 0)
+            return "api_base is an http(s) URL, e.g. https://api.deepseek.com";
+        if (u.Scheme == "http" && !IsLocal(url))
+            return $"api_base {url} is plain http: the key would cross the internet in clear text (use https; http only " +
+                   "for a server on this PC or your network)";
+        return null;
     }
 
     public static bool IsDeepseek(string url)

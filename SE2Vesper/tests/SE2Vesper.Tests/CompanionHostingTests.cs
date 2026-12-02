@@ -313,7 +313,13 @@ public class CompanionHostingTests
         Assert.Equal(url, SettingsPageInfo.Read(host.Paths));
         var shortcut = Path.Combine(d.Runtime, "Vesper.url");
         Assert.Contains($"URL={url}", File.ReadAllText(shortcut));
-        lock (log) Assert.Contains(log, l => l.StartsWith($"settings page: {url}"));
+        // the log says where, never the token: the game's log files get shared in bug reports
+        var token = new Uri(url).AbsolutePath.Trim('/');
+        lock (log)
+        {
+            Assert.Contains(log, l => l.StartsWith($"settings page on 127.0.0.1:{new Uri(url).Port} "));
+            Assert.DoesNotContain(log, l => l.Contains(token));
+        }
         using var http = new HttpClient();
         var page = await http.GetStringAsync(url);
         Assert.Contains("<h1>Vesper</h1>", page);

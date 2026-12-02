@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Vesper.Companion;
 using Vesper.Companion.Hosting;
+using Vesper.Core;
 using Vesper.Companion.Link;
 using Vesper.Companion.Speech;
 using Vesper.Voice;
@@ -76,7 +77,7 @@ public sealed class GameCompanion
     public static GameCompanion Start(Options options)
     {
         var g = new GameCompanion(options);
-        g._starting = Task.Run(g.StartAsync);
+        g._starting = Task.Run(g.StartAsync).Observe();
         return g;
     }
 
@@ -173,12 +174,14 @@ public sealed class GameCompanion
             var left = wait - sw.Elapsed;
             if (left < TimeSpan.FromMilliseconds(500))
                 left = TimeSpan.FromMilliseconds(500);
-            var stop = host.StopAsync(left * 0.8);
+            // Both waits are bounded; what runs on past them is observed, so its end, whatever it is, never comes
+            // back as an unobserved task exception (fatal in the game).
+            var stop = host.StopAsync(left * 0.8).Observe(e => Log($"stopping the companion: {e.Message}"));
             if (!stop.Wait(left))
                 Log($"the companion did not stop within {wait.TotalSeconds:0} s: what is left ends with the game");
             var leftovers = host.Leftovers();
             Log(leftovers.Count == 0 ? "the companion stopped" : $"the companion stopped; still winding down: {string.Join(", ", leftovers)}");
-            host.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(1));
+            host.DisposeAsync().AsTask().Observe(e => Log($"stopping the companion: {e.Message}")).Wait(TimeSpan.FromSeconds(1));
         }
         catch (Exception e)
         {

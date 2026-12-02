@@ -493,6 +493,23 @@ public static class Worlds
     // backups
     // ---------------------------------------------------------------------------------------------
 
+    /// <summary>A save version as a manifest names it: null (the main save), or one folder in .autosaves or .backups
+    /// (".autosaves\\50"). Nothing rooted, no "..", nothing deeper.</summary>
+    internal static bool IsVersionRel(string? rel)
+    {
+        if (rel is null) return true;
+        var parts = rel.Replace('/', '\\').Split('\\');
+        return parts.Length == 2 && parts[0] is World.Autosaves or World.GameBackups
+               && parts[1].Length > 0 && parts[1] is not ("." or "..") && parts[1].IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
+    }
+
+    /// <summary><paramref name="path"/> is in <paramref name="folder"/> (resolved, case folded on Windows).</summary>
+    static bool Inside(string folder, string path)
+    {
+        var root = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        return Path.GetFullPath(path).StartsWith(root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+    }
+
     private static string VersionFile(World world, string? rel) =>
         PyPath.Join(!string.IsNullOrEmpty(rel) ? PyPath.Join(world.Folder, rel.Replace('\\', '/')) : world.Folder, World.SaveFile);
 
@@ -527,7 +544,9 @@ public static class Worlds
         Blueprint.BackupFolders(PyPath.Join(Paths.DataDir(), "VesperBackups", "Worlds"), world.Name, Manifest);
 
     /// <summary>Puts a vesper backup (the latest by default) back over the save version it came from. Returns
-    /// restored, to, previous_saved_as and maybe warning.</summary>
+    /// restored, to, previous_saved_as and maybe warning. The backup (any folder, with --backup) is trusted only as
+    /// far as it checks out: its manifest must name this world and one of its save versions, and its savegame.vrb
+    /// must decode, before anything is replaced.</summary>
     public static JsonDict RestoreWorld(World world, string? backup = null, bool skipGameCheck = false)
     {
         var bks = WorldBackups(world);
@@ -535,12 +554,30 @@ public static class Worlds
         if (src is null || !Blueprint.Exists(Path.Combine(src, World.SaveFile)))
             throw new BlueprintException($"no vesper backup to restore for world {PyJson.ReprString(world.Name)}");
         var manifest = PyJson.Loads(PyPath.ReadText(Path.Combine(src, Manifest)));
+        var of = Py.Get(manifest, "world") is string w ? w : null;
+        if (of is null || !string.Equals(of, world.Name, StringComparison.OrdinalIgnoreCase))
+            throw new BlueprintException($"not restored: {src} is a backup of " +
+                                         $"{(of is null ? "no named world" : $"world {PyJson.ReprString(of)}")}, not of {PyJson.ReprString(world.Name)}");
         var relValue = Py.Get(manifest, "version");
         var rel = relValue is null ? null : Py.AsStr(relValue);
+        if (!IsVersionRel(rel))
+            throw new BlueprintException($"not restored: the backup's save version {PyJson.ReprString(rel ?? "")} is not one " +
+                                         $"of a world's ({World.Autosaves}\\<n> or {World.GameBackups}\\<id>)");
         var target = VersionFile(world, rel);
+        if (!Inside(world.Folder, target))
+            throw new BlueprintException($"not restored: the backup points outside world {PyJson.ReprString(world.Name)}");
         if (!Blueprint.Exists(target))
             throw new BlueprintException($"the save version this backup came from no longer exists ({PyPath.Parent(target)}; autosave " +
                                          $"slots rotate); the backed up file is {PyPath.Join(src, World.SaveFile)}");
+        var data = File.ReadAllBytes(Path.Combine(src, World.SaveFile));
+        try
+        {
+            Document.Decode(data); // never write a save we cannot read back
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            throw new BlueprintException($"not restored: {PyPath.Join(src, World.SaveFile)} cannot be read ({e.Message})");
+        }
         if (!skipGameCheck)
         {
             var chk = GameGuard.CheckWorldNotLoaded(world.Names);
@@ -548,7 +585,7 @@ public static class Worlds
         }
         var safety = BackupSave(world, rel, $"before restoring {PyPath.Name(src)}");
         var tmp = PyPath.Join(PyPath.Parent(target), World.SaveFile + ".vesper-tmp");
-        File.Copy(Path.Combine(src, World.SaveFile), tmp, overwrite: true);
+        File.WriteAllBytes(tmp, data); // the bytes that were checked, not the file again
         File.Move(tmp, target, overwrite: true);
         var res = new JsonDict { ["restored"] = src, ["to"] = target, ["previous_saved_as"] = safety };
         var (v, why) = world.VersionToLoad();

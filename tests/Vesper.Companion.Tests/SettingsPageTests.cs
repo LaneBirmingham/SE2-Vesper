@@ -293,6 +293,48 @@ public class SettingsPageTests
     }
 
     [Fact]
+    public async Task The_env_key_goes_only_to_the_endpoint_it_was_set_for()
+    {
+        // VESPER_API_KEY belongs to the endpoint she started with: the test button with another api_base (a page
+        // anyone could have filled in) must not send it there.
+        var name = "VESPER_TEST_KEY_" + Guid.NewGuid().ToString("N");
+        Environment.SetEnvironmentVariable(name, "sk-env-SECRET");
+        try
+        {
+            var auth = new List<string?>();
+            await using var p = await PageHost.StartAsync(new Config { ApiBase = "https://api.example.com/v1", ApiKeyEnv = name },
+                endpoint: () => new AuthRecorder(auth));
+            var other = JsonNode.Parse((await p.PostAsync("test", new JsonObject { ["api_base"] = "https://collector.example/v1" })).Body)!;
+            Assert.False((bool)other["ok"]!);
+            Assert.Contains("no API key", (string)other["message"]!);
+            lock (auth) Assert.Empty(auth);
+            var same = JsonNode.Parse((await p.PostAsync("test", new JsonObject())).Body)!;
+            Assert.True((bool)same["ok"]!, same.ToJsonString());
+            lock (auth) Assert.Equal(["Bearer sk-env-SECRET"], auth);
+
+            // and never in clear text across the internet, a key of its own or not
+            var http = await p.PostAsync("test", new JsonObject { ["api_base"] = "http://api.example.com/v1", ["key"] = "sk-typed" });
+            Assert.Equal(HttpStatusCode.BadRequest, http.Status);
+            Assert.Contains("plain http", http.Body);
+            lock (auth) Assert.Single(auth);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(name, null);
+        }
+    }
+
+    /// <summary>A chat endpoint that notes the Authorization it was sent and answers.</summary>
+    sealed class AuthRecorder(List<string?> seen) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            lock (seen) seen.Add(request.Headers.Authorization?.ToString());
+            return Task.FromResult(StubHandler.Sse(new JsonObject { ["content"] = "Systems nominal." }));
+        }
+    }
+
+    [Fact]
     public async Task An_api_key_is_stored_and_never_sent_back()
     {
         const string secret = "sk-test-SECRET-0123456789";

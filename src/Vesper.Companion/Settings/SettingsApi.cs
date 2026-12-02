@@ -105,7 +105,9 @@ internal sealed class SettingsApi(CompanionHost host)
         {
             try
             {
-                live = await her.StatusAsync().WaitAsync(TimeSpan.FromSeconds(2), ct);
+                // if she does not answer in time, her answer is observed whenever it comes (unobserved, a late fault
+                // would end the game)
+                live = await her.StatusAsync().WaitOrAbandonAsync(TimeSpan.FromSeconds(2), null, ct);
             }
             catch (Exception e) when (e is TimeoutException or ObjectDisposedException or InvalidOperationException)
             {
@@ -114,13 +116,13 @@ internal sealed class SettingsApi(CompanionHost host)
         }
         var claudeTask = host.ClaudeAsync(cfg.Agent, refresh: false, ct);
         var linkTask = host.LinkAsync(ct);
-        var chat = Setup.ChatState(cfg, host.Credentials, host.Options.FindClaude);
+        var chat = Setup.ChatState(cfg, host.Credentials, host.Options.FindClaude, envKeyBase: host.EnvKeyBase);
         var claude = await claudeTask;
         var link = await linkTask;
         link["hud"] = live?["hud_connected"]?.DeepClone();
 
         var settings = cfg.ToJson();
-        settings["api_key_set"] = cfg.ApiKey(host.Credentials) is not null; // whether, never what
+        settings["api_key_set"] = cfg.ApiKey(host.Credentials, envKeyBase: host.EnvKeyBase) is not null; // whether, never what
         var jobs = her?.Jobs.Cli ?? (host.Options.Jobs ?? (c => JobSetup.Resolve(c, host.Options.AppDir)))(cfg);
         var voice = host.Options.Voice;
         JsonNode? L(string k) => live?[k]?.DeepClone();
@@ -183,8 +185,9 @@ internal sealed class SettingsApi(CompanionHost host)
         {
             try
             {
-                // the audio devices are a COM call: on the pool, and not for long
-                mics = (await Task.Run(f.Microphones).WaitAsync(TimeSpan.FromSeconds(3))).ToList();
+                // the audio devices are a COM call: on the pool, and not for long (a call that hangs is left to
+                // finish, observed, so a late failure of it cannot end the game)
+                mics = (await Task.Run(f.Microphones).WaitOrAbandonAsync(TimeSpan.FromSeconds(3), null)).ToList();
                 lock (_gate) _mics = (Py.Now(), mics);
             }
             catch (Exception)
@@ -322,9 +325,7 @@ internal sealed class SettingsApi(CompanionHost host)
                 return Config.ChatModes.Contains(mode) ? mode : throw new ArgumentException($"mode is one of {string.Join(", ", Config.ChatModes)}");
             case "api_base":
                 var url = Text(500, empty: false);
-                return Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" && u.Host.Length > 0
-                    ? url.TrimEnd('/')
-                    : throw new ArgumentException("api_base is an http(s) URL, e.g. https://api.deepseek.com");
+                return Endpoints.BaseProblem(url) is { } bad ? throw new ArgumentException(bad) : url.TrimEnd('/');
             case "api_model":
                 return Text(200, empty: false);
             case "claude_model":
@@ -382,18 +383,20 @@ internal sealed class SettingsApi(CompanionHost host)
         ApiKeys.Store(key, apiBase, host.Credentials);
         host.KeyChanged();
         cfg.ApiBase = apiBase;
-        return new JsonObject { ["api_base"] = apiBase, ["api_key_set"] = cfg.ApiKey(host.Credentials) is not null };
+        return new JsonObject { ["api_base"] = apiBase, ["api_key_set"] = cfg.ApiKey(host.Credentials, envKeyBase: host.EnvKeyBase) is not null };
     }
 
     /// <summary>One real turn against the endpoint (the same request she sends, persona included), with the key given
-    /// or the one stored for that host. The answer, or the endpoint's error, comes back without the key in it.</summary>
+    /// or the one stored for that host (the environment's key only when it is the host she started with). The answer,
+    /// or the endpoint's error, comes back without the key in it.</summary>
     async Task<JsonObject> TestAsync(JsonObject a, CancellationToken ct)
     {
         var cfg = host.ConfigOnDisk();
         if (Str(a, "api_base") is { Length: > 0 } b) cfg.ApiBase = (string)Check("api_base", b)!;
         if (Str(a, "api_model") is { Length: > 0 } m) cfg.ApiModel = (string)Check("api_model", m)!;
         var given = Str(a, "key")?.Trim();
-        var key = string.IsNullOrEmpty(given) ? cfg.ApiKey(host.Credentials) : given;
+        if (Endpoints.BaseProblem(cfg.ApiBase) is { } bad) return new JsonObject { ["ok"] = false, ["message"] = bad };
+        var key = string.IsNullOrEmpty(given) ? cfg.ApiKey(host.Credentials, envKeyBase: host.EnvKeyBase) : given;
         if (key is null && !Endpoints.IsLocal(cfg.ApiBase))
             return new JsonObject { ["ok"] = false, ["message"] = $"no API key for {cfg.ApiBase}: paste one first" };
         string Scrub(string s) => key is { Length: >= 4 } k ? s.Replace(k, "***", StringComparison.Ordinal) : s;
@@ -426,7 +429,7 @@ internal sealed class SettingsApi(CompanionHost host)
 
     HttpResponseData Restart()
     {
-        _ = host.RestartAsync();
+        host.RestartAsync().Forget();
         return Ok(new JsonObject { ["state"] = CompanionHost.Starting });
     }
 }

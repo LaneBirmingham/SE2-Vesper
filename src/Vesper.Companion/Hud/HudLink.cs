@@ -34,13 +34,25 @@ public sealed class HudLink
     public bool Connected { get; private set; }
     public string Error { get; private set; } = "";
 
-    public void Start() => _task ??= Task.Run(RunAsync);
+    /// <summary>How long <see cref="StopAsync"/> waits for the last send and the goodbye (tests shorten it).</summary>
+    internal TimeSpan StopWait { get; init; } = TimeSpan.FromSeconds(4);
+
+    public void Start() => _task ??= Task.Run(RunAsync).Observe();
 
     public async Task StopAsync()
     {
         _stop.Cancel();
         _dirty.Set();
-        if (_task is not null) await _task.WaitAsync(TimeSpan.FromSeconds(4)).ContinueWith(_ => { });
+        if (_task is null) return;
+        try
+        {
+            // ContinueWith(_ => { }) here would leave WaitAsync's own TimeoutException unobserved (fatal in game)
+            await _task.WaitOrAbandonAsync(StopWait, null);
+        }
+        catch (Exception)
+        {
+            // a game that does not answer the goodbye: the task is observed, the HUD drops on its own
+        }
     }
 
     /// <summary>Something changed: send soon. With <paramref name="linger"/> the panel stays open that long.</summary>
