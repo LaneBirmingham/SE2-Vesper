@@ -101,7 +101,7 @@ internal static class Differential
         return null;
     }
 
-    private static string? Uv()
+    internal static string? Uv()
     {
         foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
         {
