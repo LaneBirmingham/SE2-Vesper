@@ -234,6 +234,61 @@ internal sealed class ModelStore
         }
     }
 
+    /// <summary>
+    /// Checks that <paramref name="dir"/> (a folder the player named, settings <c>stt_path</c>) holds exactly this
+    /// model's files: names, sizes and sha256. sherpa-onnx ends the whole process (<c>exit(-1)</c>) on a model it
+    /// cannot read, and inside the game that would close the game, so only a verified copy of the pinned model is
+    /// ever handed to it. Hashing ~650 MB takes a few seconds, so a match is remembered in a marker next to the
+    /// models (keyed by each file's path, size and write time) and rechecked only when a file changes.
+    /// </summary>
+    public async Task VerifyCopyAsync(ModelSpec m, string dir, CancellationToken ct)
+    {
+        if (!Directory.Exists(dir))
+            throw new DirectoryNotFoundException($"the model folder {dir} does not exist");
+        string Stamp(ModelFile f)
+        {
+            var info = new FileInfo(Path.Combine(dir, f.Name));
+            return info.Exists ? $"{info.FullName}|{info.Length}|{info.LastWriteTimeUtc.Ticks}" : "";
+        }
+        foreach (var f in m.Files)
+        {
+            long size = SizeOf(Path.Combine(dir, f.Name));
+            if (size != f.Size)
+                throw new InvalidDataException(size < 0
+                    ? $"{dir} is not a copy of the {m.Label} model: {f.Name} is missing"
+                    : $"{dir} is not a copy of the {m.Label} model: {f.Name} is {size:N0} bytes, expected {f.Size:N0}");
+        }
+        var marker = Path.Combine(Root, $"{m.Folder}.verified-copies.txt");
+        var stamp = string.Join("\n", m.Files.Select(Stamp));
+        try
+        {
+            if (File.Exists(marker) && File.ReadAllText(marker).Split("\n\n").Contains(stamp))
+                return;
+        }
+        catch (IOException)
+        {
+            // an unreadable marker only costs a re-hash
+        }
+        foreach (var f in m.Files)
+        {
+            using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            await HashFileAsync(Path.Combine(dir, f.Name), sha, ct).ConfigureAwait(false);
+            var hex = Convert.ToHexStringLower(sha.GetHashAndReset());
+            if (hex != f.Sha256)
+                throw new InvalidDataException(
+                    $"{dir} is not a copy of the {m.Label} model: {f.Name} differs from the one Vesper uses");
+        }
+        try
+        {
+            Directory.CreateDirectory(Root);
+            File.AppendAllText(marker, stamp + "\n\n");
+        }
+        catch (IOException)
+        {
+            // verified anyway; the next start hashes again
+        }
+    }
+
     static async Task HashFileAsync(string path, IncrementalHash sha, CancellationToken ct)
     {
         await using var s = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16,

@@ -37,6 +37,7 @@ public class PhonemizerTests
     [InlineData("stormbreaker", "stˈɔɹmbɹˌAkəɹ")] // compound: the second stress becomes secondary
     [InlineData("LCD", "ˌɛlsˌidˈi")] // acronym: letters, stress on the last
     [InlineData("Mk", "ˌɛmkˈA")] // no vowel: letters
+    [InlineData("VBind", "vˈi bˈInd")] // capitals glued onto a word: two words
     public void Words(string word, string expected) => Assert.Equal(expected, Us().Lookup(word));
 
     [Fact]

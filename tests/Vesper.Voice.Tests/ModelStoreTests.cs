@@ -37,6 +37,44 @@ public sealed class ModelStoreTests : IDisposable
 
     string Final => Path.Combine(_root, "test-model");
 
+    string CopyOfModel(Func<string, byte[], byte[]>? change = null)
+    {
+        var dir = Path.Combine(_root, "elsewhere");
+        Directory.CreateDirectory(dir);
+        foreach (var f in _model.Files)
+        {
+            var bytes = _server.Files[$"/org/repo/resolve/rev1/{f.Name}"];
+            File.WriteAllBytes(Path.Combine(dir, f.Name), change?.Invoke(f.Name, bytes) ?? bytes);
+        }
+        return dir;
+    }
+
+    [Fact]
+    public async Task A_verified_copy_elsewhere_is_accepted_and_remembered()
+    {
+        var dir = CopyOfModel();
+        await Store().VerifyCopyAsync(_model, dir, CancellationToken.None);
+        Assert.Contains(Path.Combine(dir, "model.onnx"), File.ReadAllText(Path.Combine(_root, "test-model.verified-copies.txt")));
+        await Store().VerifyCopyAsync(_model, dir, CancellationToken.None); // from the marker this time
+    }
+
+    [Fact]
+    public async Task A_folder_that_is_not_the_pinned_model_never_reaches_sherpa()
+    {
+        // Same size, one byte different: a model sherpa-onnx might choke on (it exits the process).
+        var dir = CopyOfModel((name, b) => name == "tokens.txt" ? [.. b[..^1], (byte)(b[^1] ^ 1)] : b);
+        var e = await Assert.ThrowsAsync<InvalidDataException>(() => Store().VerifyCopyAsync(_model, dir, CancellationToken.None));
+        Assert.Contains("tokens.txt", e.Message);
+
+        File.Delete(Path.Combine(dir, "voices.bin"));
+        e = await Assert.ThrowsAsync<InvalidDataException>(() => Store().VerifyCopyAsync(_model, dir, CancellationToken.None));
+        Assert.Contains("voices.bin is missing", e.Message);
+
+        await Assert.ThrowsAsync<DirectoryNotFoundException>(
+            () => Store().VerifyCopyAsync(_model, Path.Combine(_root, "nope"), CancellationToken.None));
+    }
+
+
     void AssertComplete()
     {
         Assert.True(Store().IsReady(_model));

@@ -389,6 +389,10 @@ internal sealed partial class Phonemizer
     /// <summary>A word's phonemes: lexicon, suffix rules, contractions, compounds, letters, spelling rules.</summary>
     internal string Lookup(string word)
     {
+        // Product-style names glue capitals onto a word: "VBind" is "V Bind", "HUDMode" is "HUD Mode", "iPhone" stays.
+        var glued = System.Text.RegularExpressions.Regex.Match(word, "^([A-Z]+)([A-Z][a-z]{2,})$");
+        if (glued.Success && !_lex.ContainsKey(word.ToLowerInvariant()))
+            return Lookup(glued.Groups[1].Value) + " " + Lookup(glued.Groups[2].Value);
         var w = word.ToLowerInvariant();
         if (w.Length is >= 2 and <= 4 && IsUpper(word) && !_lex.ContainsKey(w))
             return Spell(w);

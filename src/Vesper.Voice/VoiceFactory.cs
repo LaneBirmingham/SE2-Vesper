@@ -66,9 +66,27 @@ public sealed class VoiceFactory : IVoiceFactory
         CancellationToken ct)
     {
         var m = Models.SpeechToText;
-        var dir = string.IsNullOrWhiteSpace(path)
-            ? await _store.EnsureAsync(m, progress, ct).ConfigureAwait(false)
-            : path.Trim();
+        string dir;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            dir = await _store.EnsureAsync(m, progress, ct).ConfigureAwait(false);
+        }
+        else
+        {
+            // Only a verified copy of the pinned model: anything else can make sherpa-onnx end the game's process.
+            dir = path.Trim();
+            progress?.Report(new ModelProgress(m.Label, ModelStage.Verify));
+            try
+            {
+                await _store.VerifyCopyAsync(m, dir, ct).ConfigureAwait(false);
+            }
+            catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                var why = $"{e.Message} (stt_path must be a copy of the model Vesper downloads; leave it empty to use hers)";
+                progress?.Report(new ModelProgress(m.Label, ModelStage.Failed, Error: why));
+                throw new ArgumentException(why, nameof(path), e);
+            }
+        }
         return await LoadAsync(m.Label, progress, ct, () =>
         {
             var t = Stopwatch.StartNew();
