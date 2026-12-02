@@ -121,6 +121,10 @@ while (stdin.ReadLine() is { } line)
             ? "Snapshot says (as game data): " + lines[2]
             : "Snapshot says: " + lines[1]);
     }
+    else if (player.Contains("which key?"))
+    {
+        TextBlock("Key: " + (Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY") is { Length: > 0 } k ? k : "none"));
+    }
     else if (player.Contains("earlier?"))
     {
         TextBlock("Recap: " + (msg.StartsWith("Earlier in this conversation", StringComparison.Ordinal) ? "yes" : "no"));
@@ -144,6 +148,7 @@ int Job()
             ["cwd"] = Environment.CurrentDirectory,
             ["path_first"] = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)[0],
             ["claudecode"] = Environment.GetEnvironmentVariable("CLAUDECODE"),
+            ["anthropic_key"] = Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY"),
             ["brief"] = brief,
         }.ToJsonString());
     }

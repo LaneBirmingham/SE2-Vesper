@@ -177,4 +177,13 @@ public static class ApiKeys
         foreach (var user in key.Length > 0 ? stale : [Endpoints.KeyUser(apiBase), .. stale])
             store.Delete(user);
     }
+
+    /// <summary>Keeps the Anthropic API key Claude Code runs on (her chat and jobs); an empty key removes it.</summary>
+    public static void StoreAnthropic(string key, ICredentialStore? store = null)
+    {
+        store ??= WindowsCredentialStore.Default;
+        key = key.Trim();
+        if (key.Length > 0) store.Set(Config.KeyringAnthropic, key);
+        else store.Delete(Config.KeyringAnthropic);
+    }
 }

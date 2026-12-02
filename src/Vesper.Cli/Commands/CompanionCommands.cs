@@ -37,9 +37,9 @@ public static class CompanionCommands
         sp.SetDefault("fn", (CommandFn)Ask);
 
         sp = g.Add("setup", "how she talks (Claude Code or an API), keys, voice, microphone",
-            "Shows or changes Vesper's settings. She talks through Claude Code (your Claude login, no key: --mode claude) " +
-            "or any OpenAI-compatible chat endpoint (--mode api --api-base URL --api-model NAME --key).");
-        sp.Add("--mode", choices: [.. Config.ChatModes], help: "claude: Claude Code, no key; api: an OpenAI-compatible " +
+            "Shows or changes Vesper's settings. She talks through Claude Code on your Anthropic API key (--mode claude " +
+            "--claude-key) or any OpenAI-compatible chat endpoint (--mode api --api-base URL --api-model NAME --key).");
+        sp.Add("--mode", choices: [.. Config.ChatModes], help: "claude: Claude Code; api: an OpenAI-compatible " +
                                                                 "endpoint; auto: the endpoint when its key is set");
         sp.Add("--api-base", help: "the endpoint's base URL, e.g. https://api.deepseek.com, https://api.openai.com/v1, " +
                                    "http://localhost:11434/v1");
@@ -47,6 +47,9 @@ public static class CompanionCommands
         sp.Add("--claude-model", help: "Claude Code model for her chat (default haiku: the quickest)");
         sp.Add("--key", kind: ArgKind.StoreTrue, help: "prompt for the endpoint's API key (kept in the credential store)");
         sp.Add("--key-file", help: "read the endpoint's API key from a file (an empty file removes it)");
+        sp.Add("--claude-key", kind: ArgKind.StoreTrue, help: "prompt for the Anthropic API key Claude Code runs on for her " +
+                                                              "chat and jobs (kept in the credential store)");
+        sp.Add("--claude-key-file", help: "read the Anthropic API key from a file (an empty file removes it)");
         sp.Add("--json", kind: ArgKind.StoreTrue, help: "print how she talks and what is missing, as JSON");
         sp.Add("--ptt", help: "push-to-talk key(s), comma separated (e.g. F8,MOUSE5)");
         sp.Add("--hud", help: "HUD pin key(s)");
@@ -194,6 +197,17 @@ public static class CompanionCommands
         {
             ApiKeys.Store(GetPass(cli, $"API key for {cfg.ApiBase}: "), cfg.ApiBase);
             cli.Print($"API key for {cfg.ApiBase} stored in the Windows credential store");
+        }
+        if (a.Str("claude_key_file") is { } claudeKeyFile)
+        {
+            var key = claudeKeyFile.Length > 0 ? PyPath.ReadText(claudeKeyFile).Trim() : "";
+            ApiKeys.StoreAnthropic(key);
+            cli.Print("Anthropic API key for Claude Code " + (key.Length > 0 ? "stored in the Windows credential store" : "removed"));
+        }
+        else if (a.Flag("claude_key"))
+        {
+            ApiKeys.StoreAnthropic(GetPass(cli, "Anthropic API key for Claude Code: "));
+            cli.Print("Anthropic API key for Claude Code stored in the Windows credential store");
         }
         foreach (var name in KeySettings)
             if (a.Str(name) is { Length: > 0 } v) cfg.Set(name, new System.Text.Json.Nodes.JsonArray(v.Split(',').Select(k => (System.Text.Json.Nodes.JsonNode?)k.Trim()).ToArray()));

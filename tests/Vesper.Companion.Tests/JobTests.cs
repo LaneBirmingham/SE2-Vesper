@@ -11,9 +11,9 @@ namespace Vesper.Companion.Tests;
 public class JobTests
 {
     static JobManager Manager(TempDir d, Config? cfg = null, Action? onChange = null, Func<Job, Task>? done = null,
-        JobCli? cli = null, ChildProcesses? children = null) =>
+        JobCli? cli = null, ChildProcesses? children = null, Func<string?>? claudeKey = null) =>
         new(cfg ?? new Config(), cli ?? new JobCli(d.Path), Path.Combine(d.Path, "jobs"), onChange ?? (() => { }),
-            done ?? (_ => Task.CompletedTask), children);
+            done ?? (_ => Task.CompletedTask), children, claudeKey: claudeKey);
 
     [Fact]
     public void Job_activity_lines()
@@ -218,6 +218,36 @@ public class JobTests
         finally
         {
             Environment.SetEnvironmentVariable("FAKE_CLAUDE_RECORD", null);
+        }
+    }
+
+    [Fact]
+    public async Task A_claude_code_job_runs_on_the_players_anthropic_key()
+    {
+        if (TestEnv.FakeClaude.Count > 1) return; // needs the fake as an exe of its own
+        // the key goes only to a Claude Code agent: a copy of the fake named like one, next to its DLL
+        var fake = TestEnv.FakeClaude[0];
+        var asClaude = Path.Combine(Path.GetDirectoryName(fake)!, "claude-fake" + Path.GetExtension(fake));
+        if (!File.Exists(asClaude)) File.Copy(fake, asClaude);
+        foreach (var (agent, expected) in new[] { (asClaude, "sk-ant-job-key"), (fake, (string?)null) })
+        {
+            using var d = new TempDir();
+            var record = d.File("record.json");
+            Environment.SetEnvironmentVariable("FAKE_CLAUDE_RECORD", record);
+            try
+            {
+                var finished = new TaskCompletionSource<Job>();
+                var jm = Manager(d, new Config { Agent = agent }, done: j => { finished.TrySetResult(j); return Task.CompletedTask; },
+                    claudeKey: () => "sk-ant-job-key");
+                jm.Start("Key Check", "plan an orbit");
+                Assert.Equal("done", (await finished.Task.WaitAsync(TimeSpan.FromSeconds(30))).State);
+                var r = JsonNode.Parse(File.ReadAllText(record))!;
+                Assert.Equal(expected ?? Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY"), (string?)r["anthropic_key"]);
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("FAKE_CLAUDE_RECORD", null);
+            }
         }
     }
 

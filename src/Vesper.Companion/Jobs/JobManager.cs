@@ -25,6 +25,7 @@ public sealed record JobCli(string Workspace, string Command = "vesper", string?
 public sealed class JobManager
 {
     readonly Config _cfg;
+    readonly Func<string?>? _claudeKey;
     readonly JobCli _cli;
     readonly Action _onChange;
     readonly Func<Job, Task> _onFinished;
@@ -32,9 +33,12 @@ public sealed class JobManager
     readonly Action<Exception>? _onError;
     int _ids;
 
+    /// <param name="claudeKey">The Anthropic API key a Claude Code agent runs on (read at each job's start); null or
+    /// returning null: its environment's key or its own sign-in.</param>
     public JobManager(Config cfg, JobCli cli, string jobsDir, Action onChange, Func<Job, Task> onFinished,
-        ChildProcesses? children = null, Action<Exception>? onError = null)
+        ChildProcesses? children = null, Action<Exception>? onError = null, Func<string?>? claudeKey = null)
     {
+        _claudeKey = claudeKey;
         _cfg = cfg;
         _cli = cli;
         _onChange = onChange;
@@ -236,6 +240,8 @@ public sealed class JobManager
             };
             foreach (var a in cmd.Skip(1)) psi.ArgumentList.Add(a);
             psi.Environment.Remove("CLAUDECODE"); // a nested session would refuse to start
+            if (JobSetup.IsClaude(_cfg.Agent) && _claudeKey?.Invoke() is { Length: > 0 } key)
+                psi.Environment[Config.AnthropicKeyEnv] = key; // the player's API key, not their Claude subscription
             if (_cli.PathDir is { Length: > 0 } dir)
                 psi.Environment["PATH"] = dir + Path.PathSeparator + (psi.Environment.TryGetValue("PATH", out var path) ? path : "");
             var proc = _children.Start(psi);

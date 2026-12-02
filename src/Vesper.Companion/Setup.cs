@@ -24,13 +24,15 @@ public static class Setup
         if (claude is null)
             problems.Add("Claude Code is not installed: " + (mode == "claude" ? "she cannot talk, and " : "")
                          + "background jobs need it (https://claude.com/claude-code)");
+        var claudeKey = Config.ClaudeKeySet(store, env);
         var through = mode == "claude"
-            ? $"Claude Code, model {(cfg.ClaudeModel.Length > 0 ? cfg.ClaudeModel : "default")} (your Claude login, no key)"
+            ? $"Claude Code, model {(cfg.ClaudeModel.Length > 0 ? cfg.ClaudeModel : "default")} " +
+              (claudeKey ? "(your Anthropic API key)" : "(no Anthropic API key: Claude Code's own sign-in)")
             : $"{cfg.ApiModel} at {cfg.ApiBase}";
         return new JsonObject
         {
             ["mode"] = cfg.Mode, ["resolved"] = mode, ["talks_through"] = through, ["api_base"] = cfg.ApiBase,
-            ["api_model"] = cfg.ApiModel, ["api_key"] = key, ["claude"] = claude, ["problems"] = problems,
+            ["api_model"] = cfg.ApiModel, ["api_key"] = key, ["claude"] = claude, ["claude_key"] = claudeKey, ["problems"] = problems,
         };
     }
 }

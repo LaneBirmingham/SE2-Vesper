@@ -399,8 +399,49 @@ public class ClaudeBrainTests
         using var d = new TempDir();
         var brain = new ClaudeBrain([.. TestEnv.FakeClaude, "--signed-out"], "", "", new Dictionary<string, ToolFn>(), TestEnv.Snapshot(""), workdir: d.Path);
         var e = await Assert.ThrowsAsync<BrainUnavailableException>(() => brain.StartAsync());
-        Assert.StartsWith("Claude Code is not signed in", e.Message);
+        Assert.StartsWith("Claude Code has no Anthropic API key and is not signed in", e.Message);
         await brain.CloseAsync();
+    }
+
+    [Fact]
+    public async Task Claude_code_runs_on_the_players_anthropic_key()
+    {
+        // signed out, but the key stands in: the session starts and Claude Code gets the key, not a subscription login
+        using var d = new TempDir();
+        var brain = new ClaudeBrain([.. TestEnv.FakeClaude, "--signed-out"], "", "", new Dictionary<string, ToolFn>(),
+            TestEnv.Snapshot("s"), workdir: d.Path, apiKey: "sk-ant-test-key");
+        Assert.Contains("Anthropic API key", brain.Label);
+        Assert.DoesNotContain("sk-ant", brain.Label);
+        await brain.StartAsync();
+        try
+        {
+            Assert.Equal("Key: sk-ant-test-key", await brain.TurnAsync("which key?", _ => { }, (_, _) => { }));
+        }
+        finally
+        {
+            await brain.CloseAsync();
+        }
+    }
+
+    [Fact]
+    public void The_factory_gives_claude_code_the_stored_anthropic_key()
+    {
+        var keys = new MemoryCredentials();
+        ApiKeys.StoreAnthropic(" sk-ant-stored ", keys);
+        Assert.Equal("sk-ant-stored", keys.Entries[Config.KeyringAnthropic]);
+        Assert.Equal("sk-ant-stored", Config.ClaudeKey(keys));
+        Assert.True(Config.ClaudeKeySet(keys, _ => null));
+        using var d = new TempDir();
+        var brain = BrainFactory.Make(new Config { Mode = "claude" }, new Dictionary<string, ToolFn>(), TestEnv.Snapshot(""),
+            new CompanionPaths(d.Path), keys, findClaude: _ => "claude");
+        Assert.Contains("Anthropic API key", brain.Label);
+        ApiKeys.StoreAnthropic("", keys); // empty removes it
+        Assert.Null(Config.ClaudeKey(keys));
+        Assert.False(Config.ClaudeKeySet(keys, _ => null));
+        Assert.True(Config.ClaudeKeySet(keys, n => n == "ANTHROPIC_API_KEY" ? "sk-ant-env" : null));
+        brain = BrainFactory.Make(new Config { Mode = "claude" }, new Dictionary<string, ToolFn>(), TestEnv.Snapshot(""),
+            new CompanionPaths(d.Path), keys, findClaude: _ => "claude");
+        Assert.DoesNotContain("Anthropic API key", brain.Label);
     }
 
     [Fact]

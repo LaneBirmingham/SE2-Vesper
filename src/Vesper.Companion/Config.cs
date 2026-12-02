@@ -17,6 +17,8 @@ public sealed class Config
     public const string KeyringApi = "chat-api"; // + ":<host>": an OpenAI-compatible endpoint's key, kept per host
     public const string KeyringLegacy = "deepseek"; // where 0.1 kept it (still read)
     public const string LegacyKeyEnv = "DEEPSEEK_API_KEY";
+    public const string KeyringAnthropic = "anthropic"; // the Anthropic API key Claude Code runs on (chat and jobs)
+    public const string AnthropicKeyEnv = "ANTHROPIC_API_KEY"; // what Claude Code reads it from
     public static readonly IReadOnlyList<string> ChatModes = ["auto", "claude", "api"];
 
     /// <summary>What the settings page and the typed /commands may change while she runs (the rest needs a restart).</summary>
@@ -32,9 +34,9 @@ public sealed class Config
     // Type to her in game: the key opens a line on the HUD, Enter sends, Esc cancels. While it is open the keys go to
     // the line, not the game (the mouse still flies). One key, no combos (it also closes the line).
     public List<string> Chat { get; set; } = ["PAGEUP"];
-    // Who Vesper talks through. "claude": Claude Code with your Claude login (no extra key; the same agent runs her
-    // background jobs). "api": any OpenAI-compatible chat completions endpoint. "auto": the endpoint when its key is
-    // set, else Claude Code.
+    // Who Vesper talks through. "claude": Claude Code on this PC (the same agent runs her background jobs), on the
+    // player's Anthropic API key when one is stored (ClaudeKey), else however Claude Code is signed in. "api": any
+    // OpenAI-compatible chat completions endpoint. "auto": the endpoint when its key is set, else Claude Code.
     public string Mode { get; set; } = "auto";
     public string ClaudeModel { get; set; } = "haiku"; // an alias or a full model name; the fastest keeps her quick
     public string ClaudeEffort { get; set; } = "low"; // empty: the model's default
@@ -229,6 +231,25 @@ public sealed class Config
         }
         return deepseek && env(LegacyKeyEnv) is { Length: > 0 } legacy ? legacy : null;
     }
+
+    /// <summary>The Anthropic API key Claude Code runs on, for her chat and her jobs: the one stored in the credential
+    /// store, else null (Claude Code then uses ANTHROPIC_API_KEY from the environment, or its own sign-in).
+    /// Anthropic's terms ask third-party apps to use an API key rather than a Claude subscription.</summary>
+    public static string? ClaudeKey(ICredentialStore? store = null)
+    {
+        try
+        {
+            return (store ?? WindowsCredentialStore.Default).Get(KeyringAnthropic) is { Length: > 0 } k ? k : null;
+        }
+        catch (Exception)
+        {
+            return null; // no credential store here (not Windows, a broken vault)
+        }
+    }
+
+    /// <summary>Whether Claude Code has an Anthropic API key to run on: a stored one or ANTHROPIC_API_KEY.</summary>
+    public static bool ClaudeKeySet(ICredentialStore? store = null, Func<string, string?>? env = null) =>
+        ClaudeKey(store) is not null || !string.IsNullOrEmpty((env ?? Environment.GetEnvironmentVariable)(AnthropicKeyEnv));
 
     /// <summary>"claude" or "api": what <see cref="Mode"/> means now ("auto" picks the endpoint only when its key is set).</summary>
     public string ChatMode(ICredentialStore? store = null, Func<string, string?>? env = null, string? envKeyBase = null) =>

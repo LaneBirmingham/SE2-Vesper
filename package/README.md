@@ -26,8 +26,10 @@ your PC.
 2. Double-click `launch.cmd`. It checks the game version and starts Space Engineers 2 from Steam with the plugin.
    If it can't find Steam, run `.\find-game.ps1 -SteamDir "<folder containing steam.exe>"` once in PowerShell.
 3. The first time, her settings page opens in your browser once the game reaches the main menu. Pick how she talks:
-   - **Claude Code**: your Claude login, no extra key. Needs [Claude Code](https://claude.com/claude-code)
-     installed and signed in (run `claude` once). Claude Code also runs her background jobs.
+   - **Claude Code** with your Anthropic API key (from console.anthropic.com, pasted on the settings page; it goes
+     to the Windows Credential Manager). Needs [Claude Code](https://claude.com/claude-code) installed. Claude Code
+     also runs her background jobs. Anthropic's terms ask apps like this one to use an API key rather than a Claude
+     subscription.
    - **An OpenAI-compatible API**: its URL, model and key, e.g. DeepSeek (`https://api.deepseek.com`,
      `deepseek-flash`, a few cents a day), OpenAI, OpenRouter, or a local server such as Ollama (no key). The key
      goes to the Windows Credential Manager.
@@ -92,7 +94,8 @@ To remove Vesper: delete this folder, `%USERPROFILE%\.se2-vesper` and `%LOCALAPP
 
 SE2 Vesper is MIT licensed (`LICENSE.txt`). The libraries it ships (Harmony, Keen's PrototypeEngineers core, NAudio,
 sherpa-onnx, ONNX Runtime) and the models it downloads (Parakeet TDT 0.6B v3 by NVIDIA, CC BY 4.0; Kokoro-82M,
-Apache 2.0) are listed with their licences in `THIRD-PARTY-NOTICES.txt`.
+Apache 2.0) are listed with their licences in `THIRD-PARTY-NOTICES.txt`. Not made by or affiliated with Anthropic or
+Keen Software House; Claude and Claude Code are trademarks of Anthropic, Space Engineers 2 of Keen Software House.
 
 ## Version
 

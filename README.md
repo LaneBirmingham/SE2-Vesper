@@ -28,8 +28,10 @@ Vesper runs inside it, nothing else to install (from 0.3.0; the 0.2.x zips set u
 first run, as their README says). The first time, her settings page opens in your browser so you can pick how she
 talks:
 
-- **Claude Code**: your Claude login, no extra key. [Claude Code](https://claude.com/claude-code) also runs her
-  background jobs (planning missions, ship setup), so it is the one thing to have installed and signed in.
+- **Claude Code** with your Anthropic API key (from [console.anthropic.com](https://console.anthropic.com), pasted on
+  her settings page). [Claude Code](https://claude.com/claude-code) also runs her background jobs (planning missions,
+  ship setup), so it is the one thing to have installed. Anthropic's terms ask apps like this one to use an API key
+  rather than a Claude subscription.
 - **Any OpenAI-compatible API**: DeepSeek, OpenAI, OpenRouter, or a local server such as Ollama or LM Studio.
 
 Her voice and speech-to-text models (local, about 800 MB) download in the background on first use; until then she
@@ -187,4 +189,5 @@ MIT (`LICENSE`). `SE2Vesper/SE2Core/` is Keen Software House's PrototypeEngineer
 (`SE2Vesper/tools/SE2Core-LICENSE.txt`); Harmony is MIT (`SE2Vesper/tools/0Harmony-LICENSE.txt`). NAudio,
 sherpa-onnx, ONNX Runtime and the speech models she downloads are listed with their licences in
 `package/THIRD-PARTY-NOTICES.txt` (shipped in the zip). Space Engineers 2 is a trademark of Keen Software House;
-this is a fan-made prototype, not an official one.
+this is a fan-made prototype, not an official one. Not made by or affiliated with Anthropic; Claude and Claude Code
+are trademarks of Anthropic.

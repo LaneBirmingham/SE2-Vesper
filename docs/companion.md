@@ -9,7 +9,7 @@ F3 held ─► mic (16 kHz, pre-roll) ─► Parakeet TDT 0.6B v3 (int8, sherpa-
                                                │
                                                ▼
    chat model, streamed, with tools ◄── live snapshot (world, missions, holo, jobs)
-     Claude Code (haiku, your Claude login)  or  any OpenAI-compatible endpoint (DeepSeek, OpenAI, local...)
+     Claude Code (haiku, your Anthropic API key)  or  any OpenAI-compatible endpoint (DeepSeek, OpenAI, local...)
              │ quick tools: look, stop_ship, go, resume_mission, cancel_job, voice_settings, holo_attach
              │ start_job(label, task, ship) ─► claude -p (headless, vesper CLI only) ─► report ─► back to her
              ▼
@@ -60,8 +60,11 @@ terminal instead, for development (see "Outside the game").
 Two backends, the same persona, tools and HUD (`mode` in the settings, picked on her settings page or with
 `vesper companion setup --mode`):
 
-- **`claude`: Claude Code**, with the player's Claude login: no extra key, and the same agent that runs her
-  background jobs, so it is the one thing to install. One `claude -p` session stays open (stream-json in and out),
+- **`claude`: Claude Code**, the same agent that runs her background jobs, so it is the one thing to install. It
+  runs on the player's Anthropic API key (stored in the Windows Credential Manager from her settings page or
+  `vesper companion setup --claude-key`, passed to Claude Code and her jobs as `ANTHROPIC_API_KEY`); without one,
+  Claude Code uses `ANTHROPIC_API_KEY` from the environment or its own sign-in. Anthropic's terms ask third-party
+  apps to use an API key rather than a Claude subscription, so the page and README lead with the key. One `claude -p` session stays open (stream-json in and out),
   so a turn has no start-up: about 1 s to her first words on `haiku` (`claude_model`, `claude_effort`). It runs with
   no built-in tools, none of the player's settings, hooks or CLAUDE.md, and one MCP server: her tools, served by the
   companion itself over HTTP on 127.0.0.1 with a per-session token. The session is replaced every 20 exchanges with
@@ -144,7 +147,7 @@ page can post to it). Keep its address to yourself: anyone on this PC with the a
 For development, the same companion runs in a terminal and reaches the game over the pipe:
 
 ```
-.\vesper.cmd companion setup --mode claude   # talk through Claude Code (no key), or:
+.\vesper.cmd companion setup --mode claude --claude-key   # Claude Code on your Anthropic API key, or:
 .\vesper.cmd companion setup --mode api --api-base https://api.deepseek.com --api-model deepseek-flash --key
 .\vesper.cmd companion run                   # microphone, voice and keys; the terminal takes typed lines too
 .\vesper.cmd companion ask "what's out there?"   # one exchange, waits for any job it starts and her answer

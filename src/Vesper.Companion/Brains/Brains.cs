@@ -41,9 +41,9 @@ public static class BrainFactory
         var exe = (findClaude ?? FindClaude)(cfg.Agent);
         if (exe is null)
             throw new BrainUnavailableException(
-                "Claude Code is not installed (https://claude.com/claude-code: install it and sign in), " +
+                "Claude Code is not installed (https://claude.com/claude-code: install it and give her an Anthropic API key), " +
                 "or give her an OpenAI-compatible endpoint: `vesper companion setup --mode api --key`");
         return new ClaudeBrain([exe], cfg.ClaudeModel, cfg.ClaudeEffort, tools, snapshot, Math.Max(4, cfg.History / 2),
-            (paths ?? CompanionPaths.Default()).PersonaDir, children);
+            (paths ?? CompanionPaths.Default()).PersonaDir, children, apiKey: Config.ClaudeKey(store));
     }
 }

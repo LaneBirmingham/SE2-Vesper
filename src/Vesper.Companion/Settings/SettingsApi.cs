@@ -12,12 +12,12 @@ namespace Vesper.Companion.Settings;
 /// The settings page's calls (behind <see cref="SettingsServer"/>'s guard), all JSON:
 /// <list type="bullet">
 /// <item>GET <c>api/state</c>: how she is (talks through, Claude Code, models, the game, jobs), the settings (never a
-/// key: <c>api_key_set</c> says whether one is stored), what waits for a restart of her</item>
+/// key: <c>api_key_set</c> and <c>claude_key_set</c> say whether one is stored), what waits for a restart of her</item>
 /// <item>GET <c>api/options</c>: her voices and the microphones; GET <c>api/feed?after=N&amp;wait=S</c>: the
 /// conversation after line N, waiting up to S seconds for the next one</item>
 /// <item>POST <c>api/send</c> {text}; <c>api/live</c> {voice_volume, voice_rate, voice_muted, hud_linger_s};
 /// <c>api/power</c> {on}; <c>api/settings</c> {mode, api_base, voice, ptt...}; <c>api/key</c> {api_base, key};
-/// <c>api/test</c> {api_base, api_model, key}; <c>api/claude</c>; <c>api/restart</c></item>
+/// <c>api/claude_key</c> {key}; <c>api/test</c> {api_base, api_model, key}; <c>api/claude</c>; <c>api/restart</c></item>
 /// </list>
 /// Settings go through <see cref="Config"/> (the same file, keys and checks as <c>vesper companion setup</c>), keys
 /// through <see cref="ApiKeys"/>.
@@ -57,6 +57,7 @@ internal sealed class SettingsApi(CompanionHost host)
                 "power" => Ok(await PowerAsync(args)),
                 "settings" => Ok(SaveSettings(args)),
                 "key" => Ok(StoreKey(args)),
+                "claude_key" => Ok(StoreClaudeKey(args)),
                 "test" => Ok(await TestAsync(args, ct)),
                 "claude" => Ok(await host.ClaudeAsync(host.ConfigOnDisk().Agent, refresh: true, ct)),
                 "restart" => Restart(),
@@ -123,6 +124,7 @@ internal sealed class SettingsApi(CompanionHost host)
 
         var settings = cfg.ToJson();
         settings["api_key_set"] = cfg.ApiKey(host.Credentials, envKeyBase: host.EnvKeyBase) is not null; // whether, never what
+        settings["claude_key_set"] = Config.ClaudeKeySet(host.Credentials);
         var jobs = her?.Jobs.Cli ?? (host.Options.Jobs ?? (c => JobSetup.Resolve(c, host.Options.AppDir)))(cfg);
         var voice = host.Options.Voice;
         JsonNode? L(string k) => live?[k]?.DeepClone();
@@ -384,6 +386,16 @@ internal sealed class SettingsApi(CompanionHost host)
         host.KeyChanged();
         cfg.ApiBase = apiBase;
         return new JsonObject { ["api_base"] = apiBase, ["api_key_set"] = cfg.ApiKey(host.Credentials, envKeyBase: host.EnvKeyBase) is not null };
+    }
+
+    /// <summary>Stores (or, empty, removes) the Anthropic API key Claude Code runs on for her chat and jobs.</summary>
+    JsonObject StoreClaudeKey(JsonObject a)
+    {
+        var key = Str(a, "key") ?? throw new ArgumentException("key is missing (empty removes the stored one)");
+        if (key.Length > 1000 || key.Any(char.IsControl)) throw new ArgumentException("that does not look like an API key");
+        ApiKeys.StoreAnthropic(key, host.Credentials);
+        host.KeyChanged();
+        return new JsonObject { ["claude_key_set"] = Config.ClaudeKeySet(host.Credentials) };
     }
 
     /// <summary>One real turn against the endpoint (the same request she sends, persona included), with the key given

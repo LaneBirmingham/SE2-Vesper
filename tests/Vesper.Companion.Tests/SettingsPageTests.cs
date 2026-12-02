@@ -376,6 +376,26 @@ public class SettingsPageTests
     }
 
     [Fact]
+    public async Task The_anthropic_key_for_claude_code_is_stored_never_shown()
+    {
+        if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY"))) return; // the environment's key counts as set
+        const string secret = "sk-ant-test-SECRET-0123456789";
+        await using var p = await PageHost.StartAsync(new Config { Mode = "claude" });
+        Assert.False((bool)(await p.StateAsync())["settings"]!["claude_key_set"]!);
+        Assert.Equal(HttpStatusCode.Forbidden, (await p.PostAsync("claude_key", new JsonObject { ["key"] = secret }, origin: "http://evil.example")).Status);
+        var (status, body) = await p.PostAsync("claude_key", new JsonObject { ["key"] = secret });
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.DoesNotContain(secret, body);
+        Assert.Equal(secret, p.Keys.Entries[Config.KeyringAnthropic]);
+        var state = await p.GetAsync(p.Api("state"));
+        Assert.DoesNotContain(secret, state.Body);
+        Assert.True((bool)JsonNode.Parse(state.Body)!["settings"]!["claude_key_set"]!);
+        Assert.Equal(HttpStatusCode.OK, (await p.PostAsync("claude_key", new JsonObject { ["key"] = "" })).Status);
+        Assert.Empty(p.Keys.Entries);
+        Assert.False((bool)(await p.StateAsync())["settings"]!["claude_key_set"]!);
+    }
+
+    [Fact]
     public async Task Live_settings_change_her_at_once()
     {
         await using var p = await PageHost.StartAsync();

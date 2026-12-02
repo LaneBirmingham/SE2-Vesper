@@ -8,7 +8,8 @@ using Vesper.Companion.Processes;
 namespace Vesper.Companion.Brains;
 
 /// <summary>
-/// Vesper through Claude Code: the player's Claude login, no extra key.
+/// Vesper through Claude Code on the player's PC: on their Anthropic API key when one is given (Anthropic's terms ask
+/// third-party apps to use an API key, not a Claude subscription), else however their Claude Code is signed in.
 /// One Claude Code session stays open for the conversation (<c>claude -p</c> with stream-json in and out), so a turn
 /// costs no start-up: the player's words go in as a line, her reply streams back token by token. It runs with no
 /// built-in tools, none of the player's settings, hooks or CLAUDE.md files, and one MCP server: her own tools,
@@ -23,6 +24,7 @@ public sealed class ClaudeBrain : IBrain
     readonly List<string> _exe;
     readonly string _model;
     readonly string _effort;
+    readonly string? _apiKey;
     readonly Func<CancellationToken, Task<string>> _snapshot;
     readonly ToolServer _server;
     readonly int _maxTurns;
@@ -46,13 +48,16 @@ public sealed class ClaudeBrain : IBrain
     /// <param name="exe">The executable, or a command that runs one (tests: a fake Claude Code).</param>
     /// <param name="workdir">Where the session runs and keeps its files (default: persona/ in the data dir).</param>
     /// <param name="children">The job object the session joins (null: one of its own).</param>
+    /// <param name="apiKey">The Anthropic API key Claude Code runs on (ANTHROPIC_API_KEY); null: its environment's
+    /// key or its own sign-in.</param>
     public ClaudeBrain(IReadOnlyList<string> exe, string model, string effort, IReadOnlyDictionary<string, ToolFn> tools,
         Func<CancellationToken, Task<string>> snapshot, int turns = 20, string? workdir = null,
-        ChildProcesses? children = null, bool tryHttpListener = true)
+        ChildProcesses? children = null, bool tryHttpListener = true, string? apiKey = null)
     {
         _exe = [.. exe];
         _model = model;
         _effort = effort;
+        _apiKey = apiKey is { Length: > 0 } ? apiKey : null;
         _snapshot = snapshot;
         _server = new ToolServer(tools, ToolCalled, tryHttpListener);
         _maxTurns = turns;
@@ -62,7 +67,7 @@ public sealed class ClaudeBrain : IBrain
         var pid = Environment.ProcessId; // per process: `vesper companion ask` may run next to her
         _promptFile = Path.Combine(_dir, $"persona-{pid}.md");
         _mcpFile = Path.Combine(_dir, $"mcp-{pid}.json");
-        Label = $"Claude Code ({(model.Length > 0 ? model : "its default model")})";
+        Label = $"Claude Code ({(model.Length > 0 ? model : "its default model")}{(_apiKey is null ? "" : ", Anthropic API key")})";
     }
 
     public string Label { get; }
@@ -97,8 +102,9 @@ public sealed class ClaudeBrain : IBrain
     public async Task StartAsync(CancellationToken ct = default)
     {
         if (await SignedOutAsync(ct))
-            throw new BrainUnavailableException("Claude Code is not signed in: run `claude` once and log in, or give her an " +
-                                                "OpenAI-compatible endpoint: `vesper companion setup --mode api --key`");
+            throw new BrainUnavailableException("Claude Code has no Anthropic API key and is not signed in: " +
+                                                "`vesper companion setup --claude-key` (or her settings page), or give her " +
+                                                "an OpenAI-compatible endpoint: `vesper companion setup --mode api --key`");
         Directory.CreateDirectory(_dir);
         TextFiles.Write(_promptFile, Prompts.Persona + Prompts.ClaudeFrame + GameText.Rule + "\n");
         var url = await _server.StartAsync();
@@ -135,6 +141,7 @@ public sealed class ClaudeBrain : IBrain
             StandardErrorEncoding = new UTF8Encoding(false),
         };
         foreach (var a in args) psi.ArgumentList.Add(a);
+        if (_apiKey is not null) psi.Environment[Config.AnthropicKeyEnv] = _apiKey;
         return psi;
     }
 
@@ -144,7 +151,7 @@ public sealed class ClaudeBrain : IBrain
     /// <summary>True only when Claude Code says plainly that nobody is signed in (and no API key stands in).</summary>
     async Task<bool> SignedOutAsync(CancellationToken ct)
     {
-        if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY"))) return false;
+        if (_apiKey is not null || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(Config.AnthropicKeyEnv))) return false;
         Process? p = null;
         Task<string>? stdout = null, stderr = null;
         using var reads = CancellationTokenSource.CreateLinkedTokenSource(ct);

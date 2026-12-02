@@ -185,12 +185,22 @@ footer p { margin: 4px 0; overflow-wrap: anywhere; }
       <div class="head"><h2 id="h-talks">How she talks</h2><span class="restart">restart of Vesper</span></div>
       <fieldset>
         <legend>Talk through</legend>
-        <label class="choice"><input type="radio" name="mode" value="claude"><span>Claude Code<small>Your Claude login, no extra key. It also runs her background jobs.</small></span></label>
+        <label class="choice"><input type="radio" name="mode" value="claude"><span>Claude Code<small>Claude Code on this PC, with your Anthropic API key. It also runs her background jobs.</small></span></label>
         <label class="choice"><input type="radio" name="mode" value="api"><span>An OpenAI-compatible endpoint<small>DeepSeek, OpenAI, OpenRouter, or a local server (Ollama, LM Studio).</small></span></label>
         <label class="choice"><input type="radio" name="mode" value="auto"><span>Auto<small>The endpoint when it has a key, else Claude Code.</small></span></label>
       </fieldset>
       <div id="claude-fields">
         <div class="field"><label for="claude_model">Claude model</label><input type="text" id="claude_model" name="claude_model" placeholder="haiku" spellcheck="false"></div>
+        <div class="field">
+          <label for="claude_key">Anthropic API key <span id="claude-key-state" class="note"></span></label>
+          <div class="row">
+            <input type="password" id="claude_key" autocomplete="new-password" spellcheck="false" placeholder="paste a key from console.anthropic.com">
+            <button type="button" id="claude-key-save">Save key</button>
+            <button type="button" id="claude-key-remove">Remove</button>
+          </div>
+          <p class="note">Claude Code runs her chat and jobs on this key. Anthropic's terms ask apps like this one to use an API key rather than a Claude subscription. Kept in the Windows Credential Manager, never in a file and never shown again.</p>
+          <p class="msg" id="claude-key-msg" role="status"></p>
+        </div>
       </div>
       <div id="api-fields">
         <div class="field"><label for="api_base">Endpoint base URL</label><input type="url" id="api_base" name="api_base" placeholder="https://api.deepseek.com" spellcheck="false"></div>
@@ -501,6 +511,24 @@ footer p { margin: 4px 0; overflow-wrap: anywhere; }
     }
   });
 
+  async function saveClaudeKey(key) {
+    msg('claude-key-msg', key ? 'Saving the key...' : 'Removing the key...');
+    try {
+      const r = await api('claude_key', { key });
+      $('claude_key').value = '';
+      msg('claude-key-msg', key ? 'Key saved: restart Vesper to use it.' : (r.claude_key_set ? 'Key removed (ANTHROPIC_API_KEY is still set).' : 'Key removed.'), 'ok');
+      pollNow();
+    } catch (err) {
+      msg('claude-key-msg', err.message, 'bad');
+    }
+  }
+  $('claude-key-save').addEventListener('click', () => {
+    const k = $('claude_key').value.trim();
+    if (!k) { msg('claude-key-msg', 'Paste a key first.', 'bad'); $('claude_key').focus(); return; }
+    saveClaudeKey(k);
+  });
+  $('claude-key-remove').addEventListener('click', () => saveClaudeKey(''));
+
   $('claude-check').addEventListener('click', async () => {
     $('st-claude').textContent = 'checking...';
     try { await api('claude', {}); } catch (e) { /* shown by the next poll */ }
@@ -623,8 +651,9 @@ footer p { margin: 4px 0; overflow-wrap: anywhere; }
     const c = s.claude;
     if (!c.path && c.checking) setText('st-claude', 'looking...', '');
     else if (!c.path) setText('st-claude', 'not installed (claude.com/claude-code)', 'warn');
-    else if (c.signed_in === true) setText('st-claude', 'installed, signed in', 'ok');
-    else if (c.signed_in === false) setText('st-claude', 'installed, not signed in: run claude once', 'warn');
+    else if (s.settings.claude_key_set) setText('st-claude', 'installed, on your Anthropic API key', 'ok');
+    else if (c.signed_in === true) setText('st-claude', 'installed, signed in (no API key set)', 'ok');
+    else if (c.signed_in === false) setText('st-claude', 'installed, no API key: add one under How she talks', 'warn');
     else setText('st-claude', c.checking ? 'installed, checking the sign-in...' : 'installed', '');
     const sp = s.speech;
     const [vt, vk] = speechText(sp, 'voice', !!sp.voice, (sp.voice || '') + ', ready', sp.voice_wanted, 'off (HUD text only)');
@@ -670,6 +699,7 @@ footer p { margin: 4px 0; overflow-wrap: anywhere; }
     }
     for (const form of Object.keys(FORMS)) if (st.first || !st.dirty.has(form)) fill(form, set);
     $('key-state').textContent = set.api_key_set ? '(one is stored)' : '(none stored)';
+    $('claude-key-state').textContent = set.claude_key_set ? '(one is set)' : '(none set)';
     st.chatHint = 'In game ' + set.chat.join('/') + ' opens a line on the HUD: Enter sends, Esc cancels. Typed /volume 80, /speed 20, /mute work here and there.';
     if (!/^Not sent/.test($('say-hint').textContent)) $('say-hint').textContent = st.chatHint;
     $('files').textContent = 'Settings: ' + s.files.settings + '   Log: ' + s.files.log + (s.version ? '   Vesper ' + s.version : '');

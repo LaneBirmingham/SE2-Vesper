@@ -129,7 +129,7 @@ public sealed class Companion : IAsyncDisposable, IDisposable
             SkipKey = string.Join("/", Cfg.Skip), ChatKey = string.Join("/", Cfg.Chat),
         }, _link, f => _loop.InvokeAsync(() => Task.FromResult(f())));
         Jobs = new JobManager(Cfg, options.Jobs, Paths.JobsDir, JobsChanged, JobFinishedAsync, _children,
-            e => Report("system", $"job error: {ErrorNames.Of(e)}: {e.Message}"));
+            e => Report("system", $"job error: {ErrorNames.Of(e)}: {e.Message}"), () => Config.ClaudeKey(options.Credentials));
         Hud.State.JobsFn = () => Jobs.Recent().Select(j => j.View()).ToList();
         var fs = new FileStream(Paths.LogFile, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
         _log = new StreamWriter(fs, new UTF8Encoding(false)) { NewLine = Environment.NewLine };
