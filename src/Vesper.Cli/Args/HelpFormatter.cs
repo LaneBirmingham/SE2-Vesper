@@ -339,7 +339,7 @@ internal sealed class HelpFormatter
                 sb.Append(key switch
                 {
                     "prog" => _prog,
-                    "default" => PyNumbers.Str(a.Default),
+                    "default" => Py.Str(a.Default),
                     "dest" => a.Dest,
                     "metavar" => a.Metavar ?? "None",
                     "choices" => a.Choices is null ? "None" : string.Join(", ", a.Choices),

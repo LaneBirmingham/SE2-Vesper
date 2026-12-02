@@ -31,15 +31,17 @@ public readonly record struct WorldCheck(bool Ok, string Message);
 
 /// <summary>
 /// How the model asks whether Space Engineers 2 has a world loaded (Python: <c>check_world_not_loaded</c> and
-/// <c>describe_game</c> in game/running.py). Game.Running, ported with the CLI, provides the real answers; until it is
-/// wired in here, world writes are refused, because a missed state must never let an edit through.
+/// <c>describe_game</c> in game/running.py): <see cref="Game.Running"/> answers; tests stand in.
 /// </summary>
 public static class GameGuard
 {
-    public static Func<IReadOnlySet<string>, WorldCheck> CheckWorldNotLoaded { get; set; } =
-        _ => new WorldCheck(false, "vesper cannot tell whether Space Engineers 2 has this world loaded (the game check is not wired in)");
+    public static Func<IReadOnlySet<string>, WorldCheck> CheckWorldNotLoaded { get; set; } = names =>
+    {
+        var check = Game.Running.CheckWorldNotLoaded(names);
+        return new WorldCheck(check.Ok, check.Message);
+    };
 
-    public static Func<string> DescribeGame { get; set; } = () => "the game check is not wired in";
+    public static Func<string> DescribeGame { get; set; } = Game.Running.DescribeGame;
 }
 
 public sealed class SaveVersion(string kind, string folder, string? rel, long? ticks)

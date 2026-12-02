@@ -75,29 +75,29 @@ internal static class LinkCommands
         };
         if (Py.Truthy(alive))
         {
-            var world = Py.Or(Py.Opt(alive, "world"), "-");
-            lines.Add($"link: connected, v{Py.Str(Py.Opt(alive, "version"))}, world loaded: {Py.Str(Py.Opt(alive, "world_loaded"))} " +
-                      $"({Py.Str(world)}), simulating: {Py.Str(Py.Opt(alive, "simulating"))}");
-            foreach (var (k, v) in Py.Pairs(Py.Or(Py.Opt(alive, "bindings"), new JsonDict())))
+            var world = Py.Or(Py.Get(alive, "world"), "-");
+            lines.Add($"link: connected, v{Py.Str(Py.Get(alive, "version"))}, world loaded: {Py.Str(Py.Get(alive, "world_loaded"))} " +
+                      $"({Py.Str(world)}), simulating: {Py.Str(Py.Get(alive, "simulating"))}");
+            foreach (var (k, v) in Py.Pairs(Py.Or(Py.Get(alive, "bindings"), new JsonDict())))
                 lines.Add($"  {k}: {Py.Str(v)}");
-            foreach (var m in Py.Items(Py.Or(Py.Opt(alive, "missions"), new List<object?>())))
-                lines.Add(($"  mission {Py.Str(Py.Get(m, "id"))} {Py.Str(Py.Get(m, "state"))}: {Py.Str(Py.Or(Py.Opt(m, "activity"), ""))} " +
-                           $"{Py.Str(Py.Or(Py.Opt(m, "progress"), ""))}").TrimEnd());
-            if (Py.Opt(alive, "perf") is { } perf && Py.Truthy(perf))
+            foreach (var m in Py.Items(Py.Or(Py.Get(alive, "missions"), new List<object?>())))
+                lines.Add(($"  mission {Py.Str(Py.Item(m, "id"))} {Py.Str(Py.Item(m, "state"))}: {Py.Str(Py.Or(Py.Get(m, "activity"), ""))} " +
+                           $"{Py.Str(Py.Or(Py.Get(m, "progress"), ""))}").TrimEnd());
+            if (Py.Get(alive, "perf") is { } perf && Py.Truthy(perf))
             {
                 lines.Add("plugin timings (last 10 s; ms):  calls  avg  max  >2ms  >8ms");
                 foreach (var (k, w) in Py.Pairs(perf).OrderBy(x => x.Key, StringComparer.Ordinal))
-                    lines.Add($"  {Py.L(k, 28)} {Py.W(Py.Get(w, "count"), 6)} {Py.F(Py.Get(w, "avg_ms"), 6, 3)} " +
-                              $"{Py.F(Py.Get(w, "max_ms"), 6, 2)} {Py.W(Py.Get(w, "over2_ms"), 5)} {Py.W(Py.Get(w, "over8_ms"), 5)}");
-                if (Py.Opt(alive, "gc") is { } gc && Py.Truthy(gc))
-                    lines.Add($"  garbage collections: gen0 {Py.Str(Py.Get(gc, "gen0"))}, gen1 {Py.Str(Py.Get(gc, "gen1"))}, " +
-                              $"gen2 {Py.Str(Py.Get(gc, "gen2"))}, paused {Py.Str(Py.Get(gc, "pause_ms"))} ms " +
-                              $"(last pause {Py.Str(Py.Get(gc, "max_pause_ms"))} ms)");
+                    lines.Add($"  {Py.FormatValue(k, "<28")} {Py.FormatValue(Py.Item(w, "count"), "6")} {Py.F(Py.Item(w, "avg_ms"), 6, 3)} " +
+                              $"{Py.F(Py.Item(w, "max_ms"), 6, 2)} {Py.FormatValue(Py.Item(w, "over2_ms"), "5")} {Py.FormatValue(Py.Item(w, "over8_ms"), "5")}");
+                if (Py.Get(alive, "gc") is { } gc && Py.Truthy(gc))
+                    lines.Add($"  garbage collections: gen0 {Py.Str(Py.Item(gc, "gen0"))}, gen1 {Py.Str(Py.Item(gc, "gen1"))}, " +
+                              $"gen2 {Py.Str(Py.Item(gc, "gen2"))}, paused {Py.Str(Py.Item(gc, "pause_ms"))} ms " +
+                              $"(last pause {Py.Str(Py.Item(gc, "max_pause_ms"))} ms)");
             }
         }
         else
         {
-            lines.Add($"link: {Py.Str(Py.Opt(data, "live_error", "not connected"))}");
+            lines.Add($"link: {Py.Str(Py.Get(data, "live_error", "not connected"))}");
         }
         lines.AddRange(problems.Select(p => $"! {p}"));
         cli.Emit(data, string.Join("\n", lines));
@@ -111,7 +111,7 @@ internal static class LinkCommands
 
     static void Check(ArgValues a, Cli cli)
     {
-        var target = a.Str("dir") is { } d ? Vesper.Core.Link.PyPath.Str(d) : null;
+        var target = a.Str("dir") is { } d ? PyPath.Norm(d) : null;
         if (a.Flag("built")) target = Plugin.Build(log: cli.Log);
         var (ok, report) = Plugin.LoadCheck(target, cli.Log);
         cli.Emit(new JsonDict { ["passed"] = ok, ["report"] = report }, report);
@@ -120,7 +120,7 @@ internal static class LinkCommands
 
     static void InstallCmd(ArgValues a, Cli cli)
     {
-        var src = a.Str("from_dir") is { } from ? Vesper.Core.Link.PyPath.Str(from) : Plugin.Build(a.Str("configuration")!, cli.Log);
+        var src = a.Str("from_dir") is { } from ? PyPath.Norm(from) : Plugin.Build(a.Str("configuration")!, cli.Log);
         var copied = Plugin.InstallFrom(src);
         var msg = new List<string> { $"installed {copied.Count} files to {Plugin.InstallDir()}" };
         msg.AddRange(Plugin.RemoveLegacy());
@@ -158,9 +158,9 @@ internal static class LinkCommands
     /// <summary>Testing aid: the next time the main menu opens, it presses Continue by itself (once).</summary>
     static void Autoload(ArgValues a, Cli cli)
     {
-        var f = Path.Combine(Vesper.Core.Link.PyPath.Str(Paths.LinkDir()), "autoload");
+        var f = Path.Combine(PyPath.Norm(Paths.LinkDir()), "autoload");
         Directory.CreateDirectory(Path.GetDirectoryName(f)!);
-        PyText.Write(f, "continue\n");
+        PyPath.WriteText(f, "continue\n");
         cli.Emit(new JsonDict { ["file"] = f }, $"the next main menu continues the latest world by itself ({f})");
     }
 

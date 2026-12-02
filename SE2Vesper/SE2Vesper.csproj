@@ -48,7 +48,7 @@
 
   <!--
     Vesper herself runs inside the plugin (Hosting\GameCompanion.cs): the companion and her speech parts. Their DLLs
-    (Vesper.Companion, Vesper.Voice, NAudio, System.Numerics.Tensors, sherpa-onnx with its native sherpa-onnx-c-api.dll
+    (Vesper.Companion, Vesper.Voice, Vesper.Core, NAudio, System.Numerics.Tensors, sherpa-onnx with its native sherpa-onnx-c-api.dll
     and onnxruntime.dll) land next to SE2Vesper.dll; the loader's Assembly.LoadFrom resolves them from that folder,
     and Vesper.Voice loads the natives from there itself.
   -->

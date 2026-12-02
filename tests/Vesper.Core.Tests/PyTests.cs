@@ -133,6 +133,12 @@ public class PyTests
         Assert.Equal("\"a'b\"", Py.Repr("a'b"));
         Assert.Equal("'a\"b'", Py.Repr("a\"b"));
         Assert.Equal("'x\\ny'", Py.Repr("x\ny"));
+        // what str.isprintable rejects is escaped (a lone surrogate too); CPython 3.13 prints this for the same text
+        int[] codePoints = ['a', 0xA0, 'b', 0x200B, 'c', 0x1F600, 0xE0001, 0xE000, 0x7F, 0x85, 0x2028, 0x378, 0xDC80, 0xE9];
+        var text = string.Concat(codePoints.Select(c => c > 0xFFFF ? char.ConvertFromUtf32(c) : ((char)c).ToString()));
+        var python = ("'a/xa0b/u200bc" + char.ConvertFromUtf32(0x1F600) + "/U000e0001/ue000/x7f/x85/u2028/u0378/udc80"
+                      + (char)0xE9 + "'").Replace('/', '\\');
+        Assert.Equal(python, Py.Repr(text));
         Assert.Equal("None", Py.Repr(null));
         Assert.Equal("True", Py.Repr(true));
         Assert.Equal("[1, 'a']", Py.Repr(new List<object?> { 1L, "a" }));

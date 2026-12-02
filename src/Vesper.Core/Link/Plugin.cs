@@ -49,7 +49,7 @@ public static class Install
 ///
 /// Files the game loads (<see cref="InstallDir"/>): SE2Vesper.Loader.dll (the entry, -plugins: or DEV_PLUGINS: loads
 /// SE2Vesper.dll inside a try/catch), SE2Vesper.dll with 0Harmony.dll next to it, Vesper.Companion.dll (Vesper herself
-/// runs inside the plugin) with Vesper.Voice.dll, NAudio and sherpa-onnx, VesperHolo/ (the Vesper Holo Table block, a
+/// runs inside the plugin) with Vesper.Voice.dll, Vesper.Core.dll, NAudio and sherpa-onnx, VesperHolo/ (the Vesper Holo Table block, a
 /// content project the plugin adds at startup). They are in the release zip's folder (launch.cmd starts the
 /// game with them), or SE2Vesper/bin/Deploy in a source checkout; SE2_VESPER_PLUGIN overrides both.
 ///
@@ -71,8 +71,9 @@ public static class Plugin
     public const string PluginDll = "SE2Vesper.dll";
     // Vesper herself runs inside the plugin: her assemblies, NAudio (sound) and sherpa-onnx (speech, with its natives)
     // deploy next to it. Without them the link still loads and she stays off.
-    public static readonly string[] CompanionFiles = ["Vesper.Companion.dll", "Vesper.Voice.dll", "NAudio.Core.dll",
-        "NAudio.Wasapi.dll", "System.Numerics.Tensors.dll", "sherpa-onnx.dll", "sherpa-onnx-c-api.dll", "onnxruntime.dll"];
+    public static readonly string[] CompanionFiles = ["Vesper.Companion.dll", "Vesper.Voice.dll", "Vesper.Core.dll",
+        "NAudio.Core.dll", "NAudio.Wasapi.dll", "System.Numerics.Tensors.dll", "sherpa-onnx.dll", "sherpa-onnx-c-api.dll",
+        "onnxruntime.dll"];
     public static readonly string[] PluginFiles = [EntryDll, PluginDll, "0Harmony.dll", .. CompanionFiles];
     public static readonly string[] PdbFiles = ["SE2Vesper.pdb", "SE2Vesper.Loader.pdb"];
     public const string HoloProject = "VesperHolo"; // SE2Vesper/content/VesperHolo: the Vesper Holo Table block
@@ -88,7 +89,7 @@ public static class Plugin
     /// <summary>Where the plugin files the game loads are.</summary>
     public static string InstallDir()
     {
-        if (Environment.GetEnvironmentVariable("SE2_VESPER_PLUGIN") is { Length: > 0 } env) return PyPath.Str(env);
+        if (Environment.GetEnvironmentVariable("SE2_VESPER_PLUGIN") is { Length: > 0 } env) return PyPath.Norm(env);
         if (Install.PackagedDir() is { } d) return d;
         if (SourceDir() is { } src) return Path.Combine(src, "bin", "Deploy");
         throw new PluginException("no plugin here: run vesper from the release zip's folder or a source checkout, " +
@@ -97,7 +98,7 @@ public static class Plugin
 
     public static string EntryPath() => Path.Combine(InstallDir(), EntryDll);
 
-    public static string Game2Dir() => Path.Combine(PyPath.Str(Paths.InstallDir()), "Game2");
+    public static string Game2Dir() => Path.Combine(PyPath.Norm(Paths.InstallDir()), "Game2");
 
     public static string RuntimeConfigPath() => Path.Combine(Game2Dir(), RuntimeConfig);
 
@@ -107,7 +108,7 @@ public static class Plugin
         string d;
         try
         {
-            d = Path.Combine(PyPath.Str(Paths.InstallDir()), LegacyDir);
+            d = Path.Combine(PyPath.Norm(Paths.InstallDir()), LegacyDir);
         }
         catch (NotFoundException)
         {
@@ -123,7 +124,7 @@ public static class Plugin
         string text;
         try
         {
-            text = PyText.Read(path, sig: true);
+            text = PyPath.ReadText(path, sig: true);
         }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
         {
@@ -211,7 +212,7 @@ public static class Plugin
         var text = PyJson.Dumps(cfg, indent: 2) + "\n";
         PyJson.Loads(text); // never write something the runtime cannot parse
         var tmp = path + ".tmp";
-        PyText.Write(tmp, text);
+        PyPath.WriteText(tmp, text);
         File.Move(tmp, path, overwrite: true);
     }
 
@@ -247,11 +248,11 @@ public static class Plugin
 
     public static void SetKillSwitch(bool on)
     {
-        var flag = Path.Combine(PyPath.Str(Paths.LinkDir()), "disabled");
+        var flag = Path.Combine(PyPath.Norm(Paths.LinkDir()), "disabled");
         if (on)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(flag)!);
-            PyText.Write(flag, "Vesper stays off at game start while this file exists.\n");
+            PyPath.WriteText(flag, "Vesper stays off at game start while this file exists.\n");
         }
         else if (File.Exists(flag))
         {
@@ -499,14 +500,14 @@ public static class Plugin
         {
             problems.Add(e.Message);
         }
-        var linkDir = PyPath.Str(Paths.LinkDir());
+        var linkDir = PyPath.Norm(Paths.LinkDir());
         object? st = null;
         var sf = Path.Combine(linkDir, "status.json");
         if (File.Exists(sf))
         {
             try
             {
-                st = PyJson.Loads(PyText.Read(sf));
+                st = PyJson.Loads(PyPath.ReadText(sf));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or PyJsonDecodeException or DecoderFallbackException)
             {
@@ -524,148 +525,4 @@ public static class Plugin
             KillSwitch = kill, GameRunning = Running.GamePids().Count > 0, StatusFile = st, Problems = problems,
         };
     }
-}
-
-/// <summary>Python's FileNotFoundError for a path: "[Errno 2] No such file or directory: 'path'".</summary>
-/// <summary>Python's <c>UnicodeDecodeError</c> (a ValueError: the CLI prints it as an error).</summary>
-public sealed class PyUnicodeDecodeException(string message) : Exception(message);
-
-public sealed class PyFileNotFoundException(string path)
-    : FileNotFoundException($"[Errno 2] No such file or directory: {PyJson.ReprString(PyPath.Str(path))}", path);
-
-/// <summary>Paths as Python's pathlib prints them on Windows: separators made "\", doubled ones and "." parts dropped.</summary>
-public static class PyPath
-{
-    public static string Str(string p)
-    {
-        if (!OperatingSystem.IsWindows() || p.Length == 0) return p.Length == 0 ? "." : p;
-        var s = p.Replace('/', '\\');
-        string root = "";
-        if (s.StartsWith(@"\\", StringComparison.Ordinal))
-        {
-            // UNC: \\server\share stays the root
-            var parts0 = s[2..].Split('\\', StringSplitOptions.RemoveEmptyEntries);
-            if (parts0.Length >= 2)
-            {
-                root = $@"\\{parts0[0]}\{parts0[1]}\";
-                s = string.Join('\\', parts0.Skip(2));
-            }
-        }
-        else if (s.Length >= 2 && s[1] == ':')
-        {
-            root = s[..2];
-            s = s[2..];
-            if (s.StartsWith('\\'))
-            {
-                root += "\\";
-                s = s.TrimStart('\\');
-            }
-        }
-        else if (s.StartsWith('\\'))
-        {
-            root = "\\";
-            s = s.TrimStart('\\');
-        }
-        var parts = s.Split('\\', StringSplitOptions.RemoveEmptyEntries).Where(x => x != ".").ToList();
-        var body = string.Join('\\', parts);
-        var o = root + body;
-        return o.Length == 0 ? "." : o;
-    }
-
-    /// <summary><c>Path(p).name</c>: the last part ("" for a bare root).</summary>
-    public static string Name(string p)
-    {
-        var s = Str(p);
-        if (s == ".") return "";
-        var i = s.LastIndexOfAny(['\\', '/']);
-        var name = i >= 0 ? s[(i + 1)..] : s;
-        return name.Length == 2 && name[1] == ':' ? "" : name;
-    }
-}
-
-/// <summary>Text files the way Python's <c>read_text</c>/<c>write_text</c> handle them: UTF-8, universal newlines in,
-/// the platform's line end out.</summary>
-public static class PyText
-{
-    /// <summary><c>read_text(encoding="utf-8")</c> (<paramref name="sig"/>: "utf-8-sig", a BOM is skipped); "\r\n"
-    /// and "\r" become "\n". A missing file is <see cref="PyFileNotFoundException"/>.</summary>
-    public static string Read(string path, bool sig = false)
-    {
-        if (!File.Exists(path))
-        {
-            if (Directory.Exists(path)) throw new UnauthorizedAccessException($"[Errno 13] Permission denied: {PyJson.ReprString(PyPath.Str(path))}");
-            throw new PyFileNotFoundException(path);
-        }
-        var text = DecodeUtf8(File.ReadAllBytes(path));
-        if (sig && text.StartsWith('\uFEFF')) text = text[1..];
-        return text.Replace("\r\n", "\n").Replace('\r', '\n');
-    }
-
-    /// <summary><c>write_text(text, encoding="utf-8")</c>: "\n" becomes the platform's line end. A missing folder is
-    /// <see cref="PyFileNotFoundException"/>, like Python's.</summary>
-    public static void Write(string path, string text)
-    {
-        if (Environment.NewLine != "\n") text = text.Replace("\n", Environment.NewLine);
-        try
-        {
-            File.WriteAllBytes(path, new UTF8Encoding(false).GetBytes(text));
-        }
-        catch (DirectoryNotFoundException)
-        {
-            throw new PyFileNotFoundException(path);
-        }
-    }
-
-    static readonly UTF8Encoding Strict = new(false, true);
-
-    /// <summary><c>bytes.decode("utf-8")</c>: invalid bytes are <see cref="PyUnicodeDecodeException"/> with Python's
-    /// text (which byte, where, and why), not .NET's.</summary>
-    public static string DecodeUtf8(byte[] b)
-    {
-        try
-        {
-            return Strict.GetString(b);
-        }
-        catch (DecoderFallbackException)
-        {
-            throw new PyUnicodeDecodeException(Utf8Error(b));
-        }
-    }
-
-    // CPython's UTF-8 decoder: the first bad sequence, from its lead byte to the last byte that still fitted
-    static string Utf8Error(byte[] b)
-    {
-        for (var i = 0; i < b.Length;)
-        {
-            int c = b[i];
-            if (c < 0x80)
-            {
-                i++;
-                continue;
-            }
-            var need = c is >= 0xC2 and <= 0xDF ? 1 : c is >= 0xE0 and <= 0xEF ? 2 : c is >= 0xF0 and <= 0xF4 ? 3 : 0;
-            if (need == 0) return Utf8Message(b, i, i + 1, "invalid start byte");
-            for (var k = 1; k <= need; k++)
-            {
-                if (i + k >= b.Length) return Utf8Message(b, i, b.Length, "unexpected end of data");
-                int d = b[i + k];
-                var ok = k > 1 || c is not (0xE0 or 0xED or 0xF0 or 0xF4)
-                    ? d is >= 0x80 and <= 0xBF
-                    : c switch
-                    {
-                        0xE0 => d is >= 0xA0 and <= 0xBF, // overlong
-                        0xED => d is >= 0x80 and <= 0x9F, // surrogates
-                        0xF0 => d is >= 0x90 and <= 0xBF, // overlong
-                        _ => d is >= 0x80 and <= 0x8F, // past U+10FFFF
-                    };
-                if (!ok) return Utf8Message(b, i, i + k, "invalid continuation byte");
-            }
-            i += need + 1;
-        }
-        return "'utf-8' codec can't decode bytes: invalid data";
-    }
-
-    static string Utf8Message(byte[] b, int start, int end, string reason) => end - start == 1
-        ? $"'utf-8' codec can't decode byte 0x{b[start]:x2} in position {start}: {reason}"
-        : $"'utf-8' codec can't decode bytes in position {start}-{end - 1}: {reason}";
 }

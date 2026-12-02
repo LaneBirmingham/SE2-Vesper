@@ -27,7 +27,7 @@ public sealed class CompanionInstance : IDisposable
         {
             pid = (int)Py.Float(PyJson.Parse(File.ReadAllText(pidFile))!["pid"]);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or FormatException
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or FormatException or PyValueError or PyTypeError
                                       or NullReferenceException or InvalidOperationException or OverflowException)
         {
             return null;

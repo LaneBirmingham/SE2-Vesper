@@ -75,7 +75,7 @@ public static class SkillCommands
         if (commandNote is not null)
         {
             var md = Path.Combine(dest, "SKILL.md");
-            PyText.Write(md, PyText.Read(md).Replace("<!-- vesper-command -->", commandNote));
+            PyPath.WriteText(md, PyPath.ReadText(md).Replace("<!-- vesper-command -->", commandNote));
         }
         return dest;
     }
@@ -87,7 +87,7 @@ public static class SkillCommands
         string? note;
         if (a.Flag("project"))
         {
-            if (repo is null) throw new PyError("BlueprintError", "--project needs a source checkout of SE2-Vesper");
+            if (repo is null) throw new Vesper.Core.Model.BlueprintException("--project needs a source checkout of SE2-Vesper");
             dests = [Path.Combine(repo, ".claude", "skills"), Path.Combine(repo, ".agents", "skills")];
             note = null; // inside the repo the agent finds vesper itself
         }

@@ -179,6 +179,10 @@ public sealed class Cli
 
     static readonly List<(Type Type, string Name)> KnownErrors =
     [
+        (typeof(Vesper.Core.Model.BlueprintException), "BlueprintError"),
+        (typeof(PyKeyError), "KeyError"),
+        (typeof(PyUnicodeDecodeError), "UnicodeDecodeError"), // a ValueError: before it
+        (typeof(PyValueError), "ValueError"),
         (typeof(LinkNotConnectedException), "NotConnected"),
         (typeof(LinkException), "LinkError"),
         (typeof(PluginException), "PluginError"),
@@ -191,12 +195,11 @@ public sealed class Cli
         (typeof(ArchiveException), "ArchiveError"),
         (typeof(PyJsonDecodeException), "JSONDecodeError"),
         (typeof(KeyNotFoundException), "KeyError"),
-        (typeof(PyUnicodeDecodeException), "UnicodeDecodeError"),
         (typeof(DecoderFallbackException), "UnicodeDecodeError"),
     ];
 
     /// <summary>Makes errors of <typeparamref name="T"/> print as <c>error: message</c> with Python's class name
-    /// <paramref name="pythonName"/> (the blueprint layer registers BlueprintError here). Later registrations win.</summary>
+    /// <paramref name="pythonName"/>. Later registrations win.</summary>
     public static void RegisterError<T>(string pythonName) where T : Exception =>
         KnownErrors.Insert(0, (typeof(T), pythonName));
 
@@ -204,13 +207,12 @@ public sealed class Cli
     /// ValueError, FileNotFoundError, LinkError, PluginError, NotFound), or null for anything else.</summary>
     internal static string? ErrorName(Exception e)
     {
-        if (e is PyError p) return p.PyType is "TypeError" or "AttributeError" or "RuntimeError" ? null : p.PyType;
         foreach (var (t, name) in KnownErrors)
             if (t.IsInstanceOfType(e)) return name;
         return null;
     }
 
-    static string ErrorMessage(Exception e) => e switch
+    internal static string ErrorMessage(Exception e) => e switch
     {
         PyFileNotFoundException f => f.Message,
         FileNotFoundException { FileName: { } f } => new PyFileNotFoundException(f).Message,

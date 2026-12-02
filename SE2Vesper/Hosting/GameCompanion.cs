@@ -205,7 +205,7 @@ public sealed class GameCompanion
     {
         var types = new[]
         {
-            typeof(CompanionHost), typeof(VoiceFactory), typeof(NAudio.Wave.WaveFormat),
+            typeof(CompanionHost), typeof(VoiceFactory), typeof(Vesper.Core.Json.PyJson), typeof(NAudio.Wave.WaveFormat),
             typeof(NAudio.CoreAudioApi.MMDeviceEnumerator), typeof(System.Numerics.Tensors.TensorPrimitives),
         };
         var lines = types.Select(t => t.Assembly).Distinct()

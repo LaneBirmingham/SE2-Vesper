@@ -156,7 +156,7 @@ public sealed class CompanionHost : IAsyncDisposable
         }
         catch (Exception e)
         {
-            SetStopped($"{Py.ErrorName(e)}: {e.Message}");
+            SetStopped($"{ErrorNames.Of(e)}: {e.Message}");
         }
         finally
         {
@@ -185,7 +185,7 @@ public sealed class CompanionHost : IAsyncDisposable
         }
         catch (Exception e)
         {
-            SetStopped($"{Py.ErrorName(e)}: {e.Message}");
+            SetStopped($"{ErrorNames.Of(e)}: {e.Message}");
         }
         finally
         {

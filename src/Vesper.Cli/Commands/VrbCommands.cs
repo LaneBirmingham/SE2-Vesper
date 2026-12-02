@@ -34,7 +34,7 @@ internal static class VrbCommands
         var text = PyJson.Dumps(JsonView.DumpObject(doc), indent: 1, ensureAscii: false);
         if (a.Str("output") is { } output)
         {
-            PyText.Write(output, text);
+            PyPath.WriteText(output, text);
             cli.Log($"wrote {output}");
         }
         else
@@ -47,7 +47,7 @@ internal static class VrbCommands
     static void Pack(ArgValues a, Cli cli)
     {
         var doc = Load(a.Str("original")!);
-        var j = PyJson.Loads(PyText.Read(a.Str("dump")!));
+        var j = PyJson.Loads(PyPath.ReadText(a.Str("dump")!));
         JsonView.Pack(doc, j);
         var data = doc.Encode();
         Document.Decode(data);

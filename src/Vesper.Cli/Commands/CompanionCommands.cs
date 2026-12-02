@@ -184,7 +184,7 @@ public static class CompanionCommands
             if (a.Str(name) is { } v) cfg.Set(name, v.Trim());
         if (a.Str("key_file") is { } keyFile)
         {
-            var key = keyFile.Length > 0 ? PyText.Read(keyFile).Trim() : "";
+            var key = keyFile.Length > 0 ? PyPath.ReadText(keyFile).Trim() : "";
             ApiKeys.Store(key, cfg.ApiBase);
             cli.Print($"API key for {cfg.ApiBase} " + (key.Length > 0 ? "stored in the Windows credential store" : "removed"));
         }
@@ -212,8 +212,8 @@ public static class CompanionCommands
             ["chat"] = Py.List(cfg.Chat), ["voice"] = cfg.Voice, ["voice_volume"] = cfg.VoiceVolume, ["voice_rate"] = cfg.VoiceRate,
             ["voice_muted"] = cfg.VoiceMuted, ["mic"] = cfg.Mic,
         }, indent: 1));
-        cli.Print($"talks through: {Py.Str(Py.Get(state, "talks_through"))}");
-        foreach (var problem in Py.Items(Py.Get(state, "problems"))) cli.Print($"  ! {Py.Str(problem)}");
+        cli.Print($"talks through: {Py.Str(Py.Item(state, "talks_through"))}");
+        foreach (var problem in Py.Items(Py.Item(state, "problems"))) cli.Print($"  ! {Py.Str(problem)}");
     }
 
     /// <summary><c>getpass.getpass</c>: the prompt, then a line typed without echo (a piped line when there is no
@@ -303,7 +303,7 @@ public static class CompanionCommands
     {
         var appData = Environment.GetEnvironmentVariable("APPDATA") ?? throw new KeyNotFoundException("APPDATA");
         var lnk = Path.Combine(appData, "Microsoft", "Windows", "Start Menu", "Programs", "Vesper Window.lnk");
-        var exe = Environment.ProcessPath ?? throw new PyError("RuntimeError", "cannot tell where vesper.exe is");
+        var exe = Environment.ProcessPath ?? throw new InvalidOperationException("cannot tell where vesper.exe is");
         // the values go through the environment, so no quoting of paths inside the script
         const string ps = "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:LNK); $s.TargetPath=$env:TGT; " +
                           "$s.Arguments=$env:ARGS; $s.WorkingDirectory=$env:WD; $s.WindowStyle=7; " +
@@ -317,7 +317,7 @@ public static class CompanionCommands
         using var p = System.Diagnostics.Process.Start(psi)!;
         p.WaitForExit();
         if (p.ExitCode != 0)
-            throw new PyError("CalledProcessError", $"Command '['powershell', '-NoProfile', '-Command', ...]' returned non-zero exit status {p.ExitCode}.");
+            throw new InvalidOperationException($"Command '['powershell', '-NoProfile', '-Command', ...]' returned non-zero exit status {p.ExitCode}.");
         return lnk;
     }
 

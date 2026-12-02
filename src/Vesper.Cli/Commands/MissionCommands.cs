@@ -73,7 +73,7 @@ public static class MissionCommands
         var text = PyJson.Dumps(Example(), indent: 2);
         if (a.Str("output") is { } output)
         {
-            PyText.Write(output, text + "\n");
+            PyPath.WriteText(output, text + "\n");
             cli.Emit(new JsonDict { ["written"] = output }, $"wrote {output}");
         }
         else
@@ -103,12 +103,12 @@ public static class MissionCommands
     {
         var spec = SurveySpec(a.Str("drone")!, a.Str("asteroid")!, a.Float("standoff"), a.Float("cap"), a.Float("dwell"),
             a.Int("max_waypoints"), a.Float("speed"), a.Float("max_speed"));
-        if (a.Str("output") is { } output) PyText.Write(output, PyJson.Dumps(spec, indent: 2) + "\n");
+        if (a.Str("output") is { } output) PyPath.WriteText(output, PyJson.Dumps(spec, indent: 2) + "\n");
         object? check, started;
         using (var c = cli.NewLink())
         {
             check = c.Call("mission.check", ("spec", spec));
-            if (!a.Flag("start") || !Py.Truthy(Py.Get(check, "ok")))
+            if (!a.Flag("start") || !Py.Truthy(Py.Item(check, "ok")))
             {
                 cli.Emit(new JsonDict { ["spec"] = spec, ["check"] = check },
                     PyJson.Dumps(spec, indent: 2) + "\n" + CheckText(check) + (a.Flag("start") ? "" : "\n(add --start to fly it)"));
@@ -138,7 +138,7 @@ public static class MissionCommands
         if (a.Str("id") is { Length: > 0 }) cli.Emit(r, StatusText(r));
         else
         {
-            var ms = Py.Items(Py.Get(r, "missions"));
+            var ms = Py.Items(Py.Item(r, "missions"));
             cli.Emit(r, ms.Count > 0 ? string.Join("\n", ms.Select(StatusText)) : "no missions");
         }
     }
@@ -158,16 +158,16 @@ public static class MissionCommands
     static void Events(ArgValues a, Cli cli)
     {
         var r = Call(cli, "mission.events", ("id", a.Str("id")), ("since", a["since"]));
-        var text = string.Join("\n", Py.Items(Py.Get(r, "events")).Select(EventLine));
+        var text = string.Join("\n", Py.Items(Py.Item(r, "events")).Select(EventLine));
         cli.Emit(r, text.Length > 0 ? text : "no events");
     }
 
     static void Finds(ArgValues a, Cli cli)
     {
         var r = Call(cli, "mission.finds", ("id", a.Str("id")));
-        var lines = new List<string> { $"{Py.Str(Py.Get(r, "id"))} ({Py.Str(Py.Get(r, "state"))}): {Py.Str(Py.Get(r, "count"))} finds" };
-        foreach (var f in Py.Items(Py.Get(r, "finds")))
-            lines.Add($"  #{Py.L(Py.Get(f, "number"), 3)} {Py.L(Py.Get(f, "ore"), 10)} at {V(Py.Get(f, "center"))}  seen {Py.Str(Py.Get(f, "detections"))}x");
+        var lines = new List<string> { $"{Py.Str(Py.Item(r, "id"))} ({Py.Str(Py.Item(r, "state"))}): {Py.Str(Py.Item(r, "count"))} finds" };
+        foreach (var f in Py.Items(Py.Item(r, "finds")))
+            lines.Add($"  #{Py.FormatValue(Py.Item(f, "number"), "<3")} {Py.FormatValue(Py.Item(f, "ore"), "<10")} at {V(Py.Item(f, "center"))}  seen {Py.Str(Py.Item(f, "detections"))}x");
         cli.Emit(r, string.Join("\n", lines));
     }
 
@@ -188,19 +188,19 @@ public static class MissionCommands
             object? mid;
             if (a.Str("id") is { Length: > 0 } id)
             {
-                mid = Py.Get(c.Call("mission.status", ("id", id)), "id");
+                mid = Py.Item(c.Call("mission.status", ("id", id)), "id");
             }
             else
             {
-                var active = Py.Items(Py.Get(c.Call("mission.status"), "missions"))
-                    .Where(m => Active.Contains(Py.Opt(m, "state") as string)).ToList();
+                var active = Py.Items(Py.Item(c.Call("mission.status"), "missions"))
+                    .Where(m => Active.Contains(Py.Get(m, "state") as string)).ToList();
                 if (active.Count == 0 && !a.Flag("all"))
                 {
                     cli.Emit(new JsonDict { ["missions"] = new List<object?>() },
                         "no running mission (give an id, or --all to follow every link event)");
                     return;
                 }
-                mid = active.Count > 0 ? Py.Get(active[0], "id") : null;
+                mid = active.Count > 0 ? Py.Item(active[0], "id") : null;
             }
             object? since = -1L;
             var poll = a.Float("poll") ?? 20;
@@ -209,10 +209,10 @@ public static class MissionCommands
                 // The plugin holds events.wait open up to "timeout" seconds (Python's client swallowed it as the
                 // call's own timeout keyword, so the plugin always used its default 20 s).
                 var r = c.Call("events.wait", ("since", since), ("timeout", poll));
-                since = Py.Get(r, "last");
-                foreach (var e in Py.Items(Py.Get(r, "events")))
+                since = Py.Item(r, "last");
+                foreach (var e in Py.Items(Py.Item(r, "events")))
                 {
-                    var em = Py.Opt(e, "mission");
+                    var em = Py.Get(e, "mission");
                     if (mid is null || em is null || Equals(em, mid))
                     {
                         if (cli.Json) cli.Print(PyJson.Dumps(e, ensureAscii: false));
@@ -222,7 +222,7 @@ public static class MissionCommands
                 if (mid is not null)
                 {
                     var st = c.Call("mission.status", ("id", mid));
-                    if (!Active.Contains(Py.Get(st, "state") as string))
+                    if (!Active.Contains(Py.Item(st, "state") as string))
                     {
                         if (!cli.Json) cli.Print(StatusText(st));
                         return;

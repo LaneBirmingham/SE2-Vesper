@@ -23,7 +23,7 @@ public static class SettingsPageInfo
             var url = o["url"] is JsonValue u && u.TryGetValue<string>(out var s) ? s : null;
             return url is not null && (pid == Environment.ProcessId || CompanionInstance.Alive(pid)) ? url : null;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or FormatException
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or FormatException or PyValueError or PyTypeError
                                       or InvalidOperationException or NullReferenceException or OverflowException)
         {
             return null;

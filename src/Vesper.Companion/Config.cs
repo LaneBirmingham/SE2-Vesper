@@ -184,7 +184,7 @@ public sealed class Config
                 default: return false;
             }
         }
-        catch (FormatException)
+        catch (Exception e) when (e is PyValueError or PyTypeError)
         {
             // the wrong kind of value: the setting keeps what it had
         }
@@ -257,7 +257,7 @@ public sealed class Config
     // ------------------------------------------------------------------ live settings
 
     /// <summary>The live settings in <paramref name="changes"/>, checked and kept in range (<c>voice_rate</c> as
-    /// "+N%"), in the order given. Throws <see cref="FormatException"/> for a value that is not a number.</summary>
+    /// "+N%"), in the order given. Throws <see cref="PyValueError"/> or <see cref="PyTypeError"/> for a value that is not a number.</summary>
     public static JsonObject ClampLive(IEnumerable<KeyValuePair<string, JsonNode?>> changes)
     {
         var o = new JsonObject();
@@ -296,7 +296,7 @@ public sealed class Config
         {
             return Py.Float(rate.Trim().TrimEnd('%'));
         }
-        catch (FormatException)
+        catch (PyValueError)
         {
             return 0.0;
         }

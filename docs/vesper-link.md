@@ -58,8 +58,8 @@ A circuit breaker disables the hook after repeated exceptions.
 Vesper herself (the companion, `src/Vesper.Companion`) runs inside the plugin once the link is up (`Hosting/`,
 see docs/companion.md "Inside the game"). She talks to the link in process (`InProcessLink`: the same methods and JSON
 as the pipe, straight into `LinkHost.Handle`), on her own threads: never the game thread. Her DLLs (Vesper.Companion,
-Vesper.Voice, NAudio, sherpa-onnx and its natives) deploy next to SE2Vesper.dll; anything wrong with them leaves her
-off with "the companion is off this session: <why>" in the log, and the link runs on.
+Vesper.Voice, Vesper.Core, NAudio, sherpa-onnx and its natives) deploy next to SE2Vesper.dll; anything wrong with them
+leaves her off with "the companion is off this session: <why>" in the log, and the link runs on.
 
 ## Protocol
 
