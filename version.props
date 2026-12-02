@@ -5,7 +5,7 @@
     -p:Version=... on a build overrides it.
   -->
   <PropertyGroup>
-    <VesperVersion>0.3.0</VesperVersion>
+    <VesperVersion>0.3.1</VesperVersion>
     <Version Condition="'$(Version)' == ''">$(VesperVersion)</Version>
   </PropertyGroup>
 </Project>
