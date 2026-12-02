@@ -36,14 +36,14 @@ internal static class HoloInput
         }
     }
 
-    /// <summary>The camera this frame: position and the direction the crosshair points.</summary>
-    public static (V3 Position, V3 Forward)? Camera(UI3DSessionComponent ui3d)
+    /// <summary>The camera this frame: position, the direction the crosshair points, and the screen's up.</summary>
+    public static (V3 Position, V3 Forward, V3 Up)? Camera(UI3DSessionComponent ui3d)
     {
         if (Contracts is null)
             return null;
         var t = Contracts(ui3d).GetSettings().CameraTransform;
-        V3 fwd = t.Orientation.ToQ() * new V3(0, 0, -1);
-        return (t.Position.ToV3(), fwd.Normalized());
+        Q q = t.Orientation.ToQ();
+        return (t.Position.ToV3(), (q * new V3(0, 0, -1)).Normalized(), (q * V3.UnitY).Normalized());
     }
 
     /// <summary>Draws the panel of the table nearest the camera and handles its keys. Returns the lines drawn.</summary>

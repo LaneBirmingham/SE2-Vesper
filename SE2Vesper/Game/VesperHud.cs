@@ -279,7 +279,7 @@ public sealed class VesperHudScreen : ScreenView
         fullHeader.Children.Add(left);
         fullHeader.Children.Add(_fullHint);
         _fullLines = new StackPanel { Spacing = 12, VerticalAlignment = VerticalAlignment.Bottom };
-        var clip = new Panel { ClipToBounds = true, Children = { _fullLines } };
+        var clip = new NewestAtBottom { ClipToBounds = true, Children = { _fullLines } };
         var fullBody = new DockPanel { LastChildFill = true };
         DockPanel.SetDock(fullHeader, Dock.Top);
         fullBody.Children.Add(fullHeader);
@@ -465,5 +465,32 @@ public sealed class VesperHudScreen : ScreenView
             double wobble = 0.5 + 0.5 * System.Math.Sin(t * (7 + i * 1.3) + i);
             _barScale[i].ScaleY = (3 + 15 * _level * wobble) / BarHeight;
         }
+    }
+}
+
+/// <summary>
+/// The full text's body: its child keeps its own height and sits on the bottom edge, so when the conversation is
+/// taller than the screen the newest lines show and the oldest are clipped off the top. (A bottom-aligned child in a
+/// plain Panel is squeezed to the panel's height and laid out from the top, which clipped the newest lines.)
+/// </summary>
+internal sealed class NewestAtBottom : Panel
+{
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        double w = 0, h = 0;
+        foreach (var c in Children)
+        {
+            c.Measure(new Size(availableSize.Width, double.PositiveInfinity));
+            w = System.Math.Max(w, c.DesiredSize.Width);
+            h = System.Math.Max(h, c.DesiredSize.Height);
+        }
+        return new Size(System.Math.Min(w, availableSize.Width), System.Math.Min(h, availableSize.Height));
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        foreach (var c in Children)
+            c.Arrange(new Rect(0, finalSize.Height - c.DesiredSize.Height, finalSize.Width, c.DesiredSize.Height));
+        return finalSize;
     }
 }
