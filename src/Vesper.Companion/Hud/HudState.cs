@@ -29,7 +29,7 @@ public sealed class HudState
     public string PttKey { get; set; } = "F3";
     public string ReadKey { get; set; } = "HOME";
     public string SkipKey { get; set; } = "END";
-    public string ChatKey { get; set; } = "SCROLLLOCK";
+    public string ChatKey { get; set; } = "PAGEUP";
     public string? Typed { get; set; } // the line being typed to her (the chat key), null when closed
     public Func<List<JsonObject>>? JobsFn { get; set; } // the live job list (elapsed keeps counting)
 

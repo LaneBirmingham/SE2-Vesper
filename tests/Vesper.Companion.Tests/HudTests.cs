@@ -53,8 +53,8 @@ public class HudTests
     [Fact]
     public void Hud_shows_the_line_being_typed()
     {
-        var s = new HudState { ChatKey = "SCROLLLOCK", Heard = "earlier words" };
-        Assert.Contains("SCROLLLOCK type", (string)s.Payload()["hint"]!);
+        var s = new HudState { ChatKey = "PAGEUP", Heard = "earlier words" };
+        Assert.Contains("PAGEUP type", (string)s.Payload()["hint"]!);
         s.Typed = "orbit the";
         var p = s.Payload();
         Assert.Equal("typing", (string)p["mode"]!);

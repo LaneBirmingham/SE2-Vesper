@@ -104,7 +104,7 @@ public sealed class VesperLinkPlugin : ILaunchPlugin
         // Vesper herself: up in the game (her settings page), or a companion outside it (`vesper companion run`)
         if (SettingsPage(ctx.Machine) is not null)
         {
-            r.Notes.Add(new Note(Level.Ok, "Vesper is up (F3 to talk, ScrollLock to type)"));
+            r.Notes.Add(new Note(Level.Ok, "Vesper is up (F3 to talk, PageUp to type)"));
             r.Actions.Add(new PluginAction("open-settings", "Her settings page"));
         }
         else if (CompanionPid(ctx.Machine) is { } pid && pid != game.Pid)

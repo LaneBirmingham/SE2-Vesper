@@ -8,7 +8,7 @@ namespace SE2Vesper.Tests;
 /// </summary>
 public class ChatLineTests
 {
-    const int ScrollLock = 0x91, Enter = 0x0D, Esc = 0x1B, Back = 0x08, KeyW = 'W', KeyU = 'U';
+    const int PageUp = 0x21, Enter = 0x0D, Esc = 0x1B, Back = 0x08, KeyW = 'W', KeyU = 'U';
     const long Repeat = 1L << 30;
 
     sealed class Rig
@@ -17,7 +17,7 @@ public class ChatLineTests
         public readonly HashSet<int> Held = [];
         public readonly GameChatLine Line;
 
-        public Rig(int? closeVk = ScrollLock, string clipboard = "")
+        public Rig(int? closeVk = PageUp, string clipboard = "")
         {
             GameChatLine.Available = true;
             Line = new GameChatLine((k, t) => Events.Add((k, t)), closeVk, vk => Held.Contains(vk), () => clipboard);
@@ -88,11 +88,11 @@ public class ChatLineTests
         var r = new Rig();
         var before = Environment.TickCount - 50;
         r.Line.Start();
-        Assert.True(r.Key(ScrollLock, time: before)); // the opening press, handled after the line opened
-        Assert.True(r.Key(ScrollLock, lParam: Repeat)); // its auto-repeat
+        Assert.True(r.Key(PageUp, time: before)); // the opening press, handled after the line opened
+        Assert.True(r.Key(PageUp, lParam: Repeat)); // its auto-repeat
         Assert.Empty(r.Events);
         Assert.Same(r.Line, GameChatLine.Open);
-        Assert.True(r.Key(ScrollLock));
+        Assert.True(r.Key(PageUp));
         Assert.Equal(("cancel", ""), r.Events[^1]);
         Assert.Null(GameChatLine.Open);
     }

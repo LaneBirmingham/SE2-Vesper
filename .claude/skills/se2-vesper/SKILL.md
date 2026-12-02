@@ -143,7 +143,7 @@ it is installed and connected.
 - Holo table: a hologram of the area on a table, with the plan shown before the pilot says go. `vesper holo status`;
   the Vesper Holo Table block, a block named "Holo Table" (an LCD on a Table) or `vesper holo attach` at a table;
   checks preview on it automatically, and the player can zoom, resize and press GO on the table itself. See the "Holo table" section of the reference.
-- Voice companion: Vesper runs inside the game with the plugin (hold F3 to talk or ScrollLock to type, a HUD panel
+- Voice companion: Vesper runs inside the game with the plugin (hold F3 to talk or PageUp to type, a HUD panel
   with her replies and background jobs). Her settings page (status, conversation, how she talks, voice, keys) opens
   with `/settings` on her chat line, `vesper companion window`, or `Vesper.url` in the plugin's runtime folder.
   `vesper companion run` hosts her outside the game instead (development; `"in_game": false` in her settings keeps

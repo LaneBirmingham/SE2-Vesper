@@ -69,14 +69,22 @@ public class RoundTripTests
     public void Numbers_units_and_unknown_words_are_spoken_not_skipped()
     {
         NeedModels();
-        // sherpa's own lexicon frontend would drop "3.4", "kilometers", "12%" and "minutes" here.
-        var heard = Ears.Value.Transcribe(Speak("af_heart", "Drone two is 3.4 kilometers out, 12% fuel, back in 5 minutes."));
-        var h = heard.ToLowerInvariant();
-        Assert.True(h.Contains("3.4") || h.Contains("three point four"), heard);
-        Assert.True(h.Contains("kilomet"), heard); // Kokoro's noise source makes each take a little different
-        Assert.True(h.Contains("12") || h.Contains("twelve"), heard);
-        Assert.True(h.Contains("percent") || h.Contains('%'), heard);
-        Assert.True(h.Contains("minute"), heard);
+        // sherpa's own lexicon frontend would drop "3.4", "kilometers", "12%" and "minutes" here: then every take
+        // misses them. Kokoro's noise source makes each take a little different, and now and then one is misheard
+        // (seen once in a full parallel run), so a word only fails the test when three takes in a row miss it.
+        var takes = new List<string>();
+        for (var i = 0; i < 3; i++)
+        {
+            var heard = Ears.Value.Transcribe(Speak("af_heart", "Drone two is 3.4 kilometers out, 12% fuel, back in 5 minutes."));
+            if (AllSpoken(heard.ToLowerInvariant()))
+                return;
+            takes.Add(heard);
+        }
+        Assert.Fail("numbers or units missing in every take: " + string.Join(" / ", takes.Select(t => $"\"{t}\"")));
+
+        static bool AllSpoken(string h) =>
+            (h.Contains("3.4") || h.Contains("three point four")) && h.Contains("kilomet") &&
+            (h.Contains("12") || h.Contains("twelve")) && (h.Contains("percent") || h.Contains('%')) && h.Contains("minute");
     }
 
     [SkippableFact]

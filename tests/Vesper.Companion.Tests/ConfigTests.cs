@@ -158,7 +158,7 @@ public class ConfigTests
             PyJson.Dumps(JsonNode.Parse(File.ReadAllText(p))));
         var cfg = Config.Load(p);
         Assert.Equal(0.6, cfg.VoiceVolume);
-        Assert.Equal(["SCROLLLOCK"], cfg.Chat);
+        Assert.Equal(["PAGEUP"], cfg.Chat);
     }
 
     [Fact]
@@ -180,7 +180,7 @@ public class ConfigTests
                 "END"
               ],
               "chat": [
-                "SCROLLLOCK"
+                "PAGEUP"
               ],
               "mode": "auto",
               "claude_model": "haiku",

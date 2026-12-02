@@ -93,4 +93,4 @@ while ((Get-Date) -lt $deadline) {
         exit 0
     }
 }
-Write-Warning "Vesper's settings page did not come up yet. In game, type /settings on her chat line (ScrollLock), or open Vesper.url in $env:APPDATA\SpaceEngineers2\Vesper\ once she is up."
+Write-Warning "Vesper's settings page did not come up yet. In game, type /settings on her chat line (PageUp), or open Vesper.url in $env:APPDATA\SpaceEngineers2\Vesper\ once she is up."

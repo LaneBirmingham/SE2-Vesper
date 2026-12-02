@@ -31,7 +31,7 @@ and nobody signs or checks it. Only run builds from people you trust, and back u
 
 While the game runs she serves a page on 127.0.0.1: the conversation and a box to type to her, volume, speed, mute,
 how she talks (Claude Code or an endpoint, with a test button; keys go to the Windows Credential Manager), voice,
-microphone, keys, model downloads and where her jobs run. Open it with `/settings` on her chat line (ScrollLock),
+microphone, keys, model downloads and where her jobs run. Open it with `/settings` on her chat line (PageUp),
 `Vesper.url` in `%APPDATA%\SpaceEngineers2\Vesper\`, or `vesper companion window`. Details in `docs/companion.md`.
 
 ## Ship setup from your coding agent

@@ -27,8 +27,8 @@ terminal instead, for development (see "Outside the game").
 - **Home** puts the whole conversation over the screen (newest at the bottom, job reports included; press again to
   close). **End** stops her voice for the rest of the reply; the text still comes in. The game binds every F key
   but F3 and F10, and none of Insert, Home, End, PageUp, PageDown or ScrollLock, so those are the safe picks.
-- **ScrollLock** opens a line on the HUD to type to her (the game does not bind it): type, **Enter** sends, **Esc**
-  (or ScrollLock again) cancels, Ctrl+V pastes, Ctrl+Backspace deletes a word. While the line is open the game's
+- **PageUp** opens a line on the HUD to type to her (the game does not bind it, and unlike ScrollLock nearly every
+  keyboard has it): type, **Enter** sends, **Esc** (or PageUp again) cancels, Ctrl+V pastes, Ctrl+Backspace deletes a word. While the line is open the game's
   keys are hers: in game the plugin's "Vesper chat line" feature hands her the game window's key messages and
   blanks the game's keyboard (`SE2Vesper/Hosting/GameChatLine.cs`, `Game/ChatInput.cs`), so W does not fly the ship
   while "what" is typed; Alt combos still reach Windows, the mouse still flies, and the line closes when the game

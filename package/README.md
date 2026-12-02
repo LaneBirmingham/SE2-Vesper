@@ -49,7 +49,7 @@ Hers (change them on the settings page):
 - F10 - pin the HUD open
 - Home - the whole conversation over the screen
 - End - stop her talking (the text still comes)
-- ScrollLock - type to her (Enter sends, Esc cancels); `/settings` opens her page, `/off` and `/on` switch all of
+- PageUp - type to her (Enter sends, Esc cancels); `/settings` opens her page, `/off` and `/on` switch all of
   Vesper off and on live
 
 The holo table's control panel (ids for rebinding in brackets):

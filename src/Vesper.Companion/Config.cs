@@ -25,12 +25,13 @@ public sealed class Config
     // Keys (Windows virtual key names, see KeyNames): hold `ptt` to talk; `hud` pins the HUD up or hides it.
     public List<string> Ptt { get; set; } = ["F3"];
     public List<string> Hud { get; set; } = ["F10"];
-    // The game binds every F key but F3 and F10 (and none of Insert/Home/End/PageUp/PageDown/ScrollLock).
+    // The game binds every F key but F3 and F10 (and none of Insert/Home/End/PageUp/PageDown/ScrollLock). The chat key
+    // was ScrollLock, which many keyboards (compact ones, laptops) do not have; PageUp nearly all do.
     public List<string> Read { get; set; } = ["HOME"]; // the full conversation over the screen, on/off
     public List<string> Skip { get; set; } = ["END"]; // stop her talking (the rest of this reply)
     // Type to her in game: the key opens a line on the HUD, Enter sends, Esc cancels. While it is open the keys go to
     // the line, not the game (the mouse still flies). One key, no combos (it also closes the line).
-    public List<string> Chat { get; set; } = ["SCROLLLOCK"];
+    public List<string> Chat { get; set; } = ["PAGEUP"];
     // Who Vesper talks through. "claude": Claude Code with your Claude login (no extra key; the same agent runs her
     // background jobs). "api": any OpenAI-compatible chat completions endpoint. "auto": the endpoint when its key is
     // set, else Claude Code.
