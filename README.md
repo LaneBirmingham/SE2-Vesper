@@ -8,8 +8,9 @@ prototypes (#SE2Prototypes).
 
 ![Vesper on the HUD in game: she has taken a request and a background job is planning the flight](docs/images/in-game.jpg)
 
-**[Watch the showcase on YouTube](https://www.youtube.com/watch?v=LTIh8v4fw04)**: ask her what's out there, have
-her plan a run to the nearest asteroid, say go, and watch it fly.
+**[Watch the showcase on YouTube](https://www.youtube.com/watch?v=LTIh8v4fw04)** (50 s): ask her for a mission, she
+plans every flight on the holo table and checks it, say go and the ships fly themselves, then call one to your side and
+climb aboard.
 
 ## An experiment, not a product
 
