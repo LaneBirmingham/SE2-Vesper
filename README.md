@@ -12,12 +12,21 @@ prototypes (#SE2Prototypes).
 plans every flight on the holo table and checks it, say go and the ships fly themselves, then call one to your side and
 climb aboard.
 
+## An experiment, not a product
+
+SE2 Vesper is an experiment: a prototype built to try out the idea of a ship AI you talk to in Space Engineers 2.
+There is no plan at this time to extend it or build it out into a full experience, and a game update may break parts
+of it without a fix following. If you like the idea, fork it and build it into something more: the MIT licence
+allows that, no need to ask. Issues and pull requests are welcome, but no support is promised and they may not get a
+reply or a review ([CONTRIBUTING.md](CONTRIBUTING.md)).
+
 ## Try it
 
-Download `SE2Vesper_v<version>.zip` from [Releases](https://github.com/LaneBirmingham/SE2-Vesper/releases), unzip
-it into a new folder you own and double-click `launch.cmd`. It starts the game from Steam with the plugin; Vesper
-runs inside it, nothing else to install. The first time, her settings page opens in your browser so you can pick how
-she talks:
+Download the latest `SE2Vesper_v<version>.zip` from [Releases](https://github.com/LaneBirmingham/SE2-Vesper/releases),
+unzip it into a new folder you own and double-click `launch.cmd`. It starts the game from Steam with the plugin;
+Vesper runs inside it, nothing else to install (from 0.3.0; the 0.2.x zips set up a separate Python companion on
+first run, as their README says). The first time, her settings page opens in your browser so you can pick how she
+talks:
 
 - **Claude Code**: your Claude login, no extra key. [Claude Code](https://claude.com/claude-code) also runs her
   background jobs (planning missions, ship setup), so it is the one thing to have installed and signed in.
@@ -163,8 +172,9 @@ remembers it). After a game update, Keen's `compat-check.ps1 -Root <this repo>` 
 reports which of Vesper's features still work, without starting the game. `vesper companion run` hosts Vesper in a
 terminal instead of the game, for development (`docs/companion.md`).
 
-`.\vesper.cmd launcher` opens the SE2 Launcher, a small dev app that starts the game with Vesper and VBind's
-controllers on the `-plugins:` argument (`docs/launcher.md`).
+`.\vesper.cmd launcher` opens the SE2 Launcher, a small dev app that starts the game with Vesper and, if you have it,
+VBind's controller adapter on the `-plugins:` argument (`docs/launcher.md`). Optional: the release zip's `launch.cmd`
+and `run-game.ps1` do the same for Vesper alone.
 
 <img src="docs/images/launcher.png" alt="The SE2 Launcher (sample states)" width="480">
 

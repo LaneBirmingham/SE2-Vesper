@@ -1,8 +1,9 @@
 # Vesper Link (game plugin)
 
-Vesper Link runs inside Space Engineers 2 and connects the game to `vesper` (and so to the coding agent or, later, a
-direct model loop). It reads the live world and flies autonomous drone missions on the game's simulation thread.
-Status: first cut, compiled against the game and tested offline against a simulator; **not yet flown in game**.
+Vesper Link runs inside Space Engineers 2 and connects the game to `vesper` (and so to the coding agent) and to
+Vesper herself, who runs inside the same plugin (`docs/companion.md`). It reads the live world and flies autonomous
+drone missions on the game's simulation thread. Missions are tested offline against a simulator and flown in game
+(the README's showcase); the "Unknowns to verify in game" below are notes from the first cut.
 
 ## Pieces
 
@@ -210,7 +211,7 @@ A stylized hologram of the space around a table, with mission plans on it (`SE2V
 `SE2Vesper/Game/HoloRender.cs`).
 
 - Which tables: the **Vesper Holo Table 2.5 m** block (a Table250 clone added by the plugin, see
-  `tools/holoblock/README.md`) is a table and emitter in one. Vanilla tables have no name, so otherwise the emitter is
+  `tools/HoloBlock/README.md`) is a table and emitter in one. Vanilla tables have no name, so otherwise the emitter is
   any nameable block with "holo" in its name (an LCD on or next to a `Table250` block), or any block made one with
   `holo.attach` (kept in memory until the world reloads).
   With a Table within 3 m the hologram stands on the table top in the table's frame; otherwise on top of the emitter,

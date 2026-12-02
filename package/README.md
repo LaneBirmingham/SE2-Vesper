@@ -5,6 +5,13 @@ HUD panel, flies drone missions (ore surveys, fly to, return and dock), shows th
 tables with the drone plans on them, and hands bigger jobs (ship setup, digging through your world) to a coding agent
 in the background.
 
+## An experiment, not a product
+
+SE2 Vesper is an experiment: a prototype built to try out the idea. There is no plan at this time to extend it or
+build it out into a full experience, and a game update may break parts of it without a fix following. If you like
+the idea, fork the source and build it into something more; the MIT licence allows that. No support is promised.
+Showcase: https://www.youtube.com/watch?v=LTIh8v4fw04
+
 ## Before you run it
 
 This is a prototype plugin, not part of the game. A plugin is code that runs inside Space Engineers 2 with the same

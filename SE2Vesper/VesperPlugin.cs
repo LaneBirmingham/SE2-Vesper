@@ -10,8 +10,8 @@ namespace SE2Vesper;
 /// <summary>
 /// SE2 Vesper: a ship AI companion for Space Engineers 2. In game she is a HUD panel, holo tables that show the space
 /// around the ship with drone plans on them, and drones that fly missions (ore surveys, goto, return and dock). The
-/// rest of her (voice, push-to-talk, the chat persona, background jobs) is the companion app, which talks to this
-/// plugin over a named pipe (Link\Protocol.cs), as does the vesper CLI.
+/// rest of her (voice, push-to-talk, the chat persona, background jobs) is Vesper.Companion, hosted in this process
+/// (Hosting\GameCompanion.cs); the vesper CLI talks to this plugin over a named pipe (Link\Protocol.cs).
 ///
 /// Layout (see SE2Vesper.csproj): Game\ is the only code that touches the game (features in Game\Hooks.cs); the
 /// other folders are plain logic; SE2Core\ is the shared prototype core.
