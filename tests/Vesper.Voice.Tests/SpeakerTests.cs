@@ -206,6 +206,48 @@ public class SpeakerTests
         sp.Dispose();
     }
 
+    [Fact]
+    public void Dispose_does_not_wait_out_a_stuck_sentence_and_its_thread_disposes_the_synth_after()
+    {
+        var synth = new BlockingSynth();
+        var output = new NullOutput();
+        var sp = new Speaker("af_heart", synth, output, log: _ => { }) { JoinTimeout = TimeSpan.FromMilliseconds(50) };
+        sp.Say("Stuck.");
+        Assert.True(synth.Entered.Wait(TimeSpan.FromSeconds(5)));
+        var t = System.Diagnostics.Stopwatch.StartNew();
+        sp.Dispose();
+        Assert.True(t.Elapsed < TimeSpan.FromSeconds(3));
+        Assert.False(synth.Disposed); // still making a sentence with it
+        Assert.False(sp.SynthReleased);
+        sp.Warm(); // nothing reopens the output after Dispose
+        synth.Gate.Set(); // the sentence ends; its audio is refused, no device is opened for it
+        Wait.For(() => synth.Disposed, "the synth thread to dispose the synthesizer");
+        Assert.True(sp.SynthReleased);
+        Assert.Equal(0, output.Opened);
+        Assert.False(output.IsOpen);
+    }
+
+    /// <summary>Makes one sentence that waits on <see cref="Gate"/> before emitting anything.</summary>
+    sealed class BlockingSynth : ISynth
+    {
+        public ManualResetEventSlim Entered { get; } = new();
+
+        public ManualResetEventSlim Gate { get; } = new();
+
+        public volatile bool Disposed;
+
+        public int SampleRate => 24000;
+
+        public void Synth(string text, float speed, Func<float[], bool> emit)
+        {
+            Entered.Set();
+            Gate.Wait(TimeSpan.FromSeconds(30));
+            emit(new float[100]);
+        }
+
+        public void Dispose() => Disposed = true;
+    }
+
     sealed class ThrowingSynth : ISynth
     {
         public int SampleRate => 24000;

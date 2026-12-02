@@ -9,14 +9,17 @@ namespace Vesper.Companion;
 public static class Setup
 {
     /// <summary>How she will talk and what is missing for it (setup prints it, <c>--json</c> as is).</summary>
+    /// <param name="envKeyBase">The endpoint the key in the environment is for (<see cref="Config.ApiKey"/>).</param>
     public static JsonObject ChatState(Config cfg, ICredentialStore? store = null, Func<string, string?>? findClaude = null,
-        Func<string, string?>? env = null)
+        Func<string, string?>? env = null, string? envKeyBase = null)
     {
-        var mode = cfg.ChatMode(store, env);
+        var mode = cfg.ChatMode(store, env, envKeyBase);
         var claude = (findClaude ?? BrainFactory.FindClaude)(cfg.Agent);
-        var key = cfg.ApiKey(store, env) is not null;
+        var key = cfg.ApiKey(store, env, envKeyBase) is not null;
         var problems = new JsonArray();
-        if (mode == "api" && !key && !Endpoints.IsLocal(cfg.ApiBase))
+        if (mode == "api" && Endpoints.BaseProblem(cfg.ApiBase) is { } bad)
+            problems.Add(bad);
+        else if (mode == "api" && !key && !Endpoints.IsLocal(cfg.ApiBase))
             problems.Add($"no API key for {cfg.ApiBase}: vesper companion setup --key");
         if (claude is null)
             problems.Add("Claude Code is not installed: " + (mode == "claude" ? "she cannot talk, and " : "")

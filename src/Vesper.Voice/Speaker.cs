@@ -26,6 +26,9 @@ internal delegate void AudioFill(Span<float> buffer);
 /// <item><see cref="Stop"/> bumps a generation counter: queued sentences of the old generation are skipped, audio
 /// still being made is refused (the synthesizer gives up), and what was buffered is dropped, all at once.</item>
 /// <item>Volume is applied as samples go out, so a change takes effect mid-sentence.</item>
+/// <item>Shutdown is safe whatever the timing: its threads are raw threads (a throw there ends the process, the
+/// game), so nothing they use is disposed under them. A synthesizer still busy after <see cref="Dispose"/> stops
+/// waiting is disposed by its thread when it is done, and the output is never opened again once disposed.</item>
 /// </list>
 /// </summary>
 internal sealed class Speaker : ISpeaker
@@ -39,6 +42,8 @@ internal sealed class Speaker : ISpeaker
     readonly Thread _synthThread;
     readonly Thread _watchThread;
     readonly ManualResetEventSlim _closed = new();
+    readonly Lock _outputLock = new(); // opening and disposing the output never overlap
+    int _owners = 2; // the synth thread and Dispose: the last one done with the synthesizer disposes it
     int _head; // samples of _buffer.Peek() already played
     int _gen;
     volatile bool _synthing;
@@ -64,6 +69,24 @@ internal sealed class Speaker : ISpeaker
     }
 
     public string Voice { get; }
+
+    /// <summary>How long <see cref="Dispose"/> waits for the sentence being made (tests shorten it).</summary>
+    internal TimeSpan JoinTimeout { get; init; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>The synthesizer has been disposed (tests).</summary>
+    internal bool SynthReleased => Volatile.Read(ref _owners) == 0;
+
+    void Log(string line)
+    {
+        try
+        {
+            _log(line);
+        }
+        catch (Exception)
+        {
+            // the log failing must not take a voice thread (and the process) down with it
+        }
+    }
 
     public float Volume
     {
@@ -127,23 +150,50 @@ internal sealed class Speaker : ISpeaker
 
     void SynthLoop()
     {
-        foreach (var (gen, text) in _queue.GetConsumingEnumerable())
+        try
         {
-            if (gen != Volatile.Read(ref _gen))
-                continue;
-            _synthing = true;
-            try
+            foreach (var (gen, text) in _queue.GetConsumingEnumerable())
             {
-                _synth.Synth(text, _speed, pcm => Push(pcm, gen));
+                if (gen != Volatile.Read(ref _gen))
+                    continue;
+                _synthing = true;
+                try
+                {
+                    _synth.Synth(text, _speed, pcm => Push(pcm, gen));
+                }
+                catch (Exception e)
+                {
+                    Log($"voice: {e.GetType().Name}: {e.Message}");
+                }
+                finally
+                {
+                    _synthing = false;
+                }
             }
-            catch (Exception e)
-            {
-                _log($"voice: {e.GetType().Name}: {e.Message}");
-            }
-            finally
-            {
-                _synthing = false;
-            }
+        }
+        catch (Exception e)
+        {
+            Log($"voice stopped: {e.GetType().Name}: {e.Message}");
+        }
+        finally
+        {
+            ReleaseSynth();
+        }
+    }
+
+    /// <summary>Called once by the synth thread as it ends and once by <see cref="Dispose"/>: the second disposes the
+    /// synthesizer, so it is never disposed while a sentence is still being made with it, and never leaked.</summary>
+    void ReleaseSynth()
+    {
+        if (Interlocked.Decrement(ref _owners) != 0)
+            return;
+        try
+        {
+            _synth.Dispose();
+        }
+        catch (Exception e)
+        {
+            Log($"voice: {e.GetType().Name}: {e.Message}");
         }
     }
 
@@ -166,19 +216,24 @@ internal sealed class Speaker : ISpeaker
 
     void Open()
     {
-        if (_output.IsOpen || Volatile.Read(ref _disposed) != 0)
-            return;
-        try
+        // Under the output lock, with the disposed check inside it: a sentence finishing on the synth thread while
+        // Dispose runs can never open a new device stream after the output was disposed (an orphaned player).
+        lock (_outputLock)
         {
-            _output.Open(_synth.SampleRate, Fill);
-        }
-        catch (Exception e)
-        {
-            _log($"voice output: {e.GetType().Name}: {e.Message}");
-            lock (_lock)
+            if (_output.IsOpen || Volatile.Read(ref _disposed) != 0)
+                return;
+            try
             {
-                _buffer.Clear();
-                _head = 0;
+                _output.Open(_synth.SampleRate, Fill);
+            }
+            catch (Exception e)
+            {
+                Log($"voice output: {e.GetType().Name}: {e.Message}");
+                lock (_lock)
+                {
+                    _buffer.Clear();
+                    _head = 0;
+                }
             }
         }
     }
@@ -214,8 +269,15 @@ internal sealed class Speaker : ISpeaker
     /// with a reply already being spoken.</summary>
     void Watch(TimeSpan every)
     {
-        while (!_closed.Wait(every))
-            Check();
+        try
+        {
+            while (!_closed.Wait(every))
+                Check();
+        }
+        catch (Exception e)
+        {
+            Log($"voice state: {e.GetType().Name}: {e.Message}"); // a raw thread: nothing may escape it
+        }
     }
 
     internal void Check()
@@ -233,7 +295,7 @@ internal sealed class Speaker : ISpeaker
         }
         catch (Exception e)
         {
-            _log($"voice state: {e.GetType().Name}: {e.Message}");
+            Log($"voice state: {e.GetType().Name}: {e.Message}");
         }
     }
 
@@ -244,7 +306,9 @@ internal sealed class Speaker : ISpeaker
         Drop();
         _queue.CompleteAdding();
         _closed.Set();
-        _synthThread.Join(TimeSpan.FromSeconds(5)); // the sentence being made finishes first (it is refused)
+        // The sentence being made finishes first (it is refused). One that takes longer is not waited for: its thread
+        // ends on its own and disposes the synthesizer then (ReleaseSynth).
+        _synthThread.Join(JoinTimeout);
         _watchThread.Join(TimeSpan.FromSeconds(1));
         if (_state)
         {
@@ -257,9 +321,10 @@ internal sealed class Speaker : ISpeaker
             {
             }
         }
-        _output.Dispose();
-        if (!_synthThread.IsAlive)
-            _synth.Dispose();
-        _queue.Dispose();
+        lock (_outputLock)
+            _output.Dispose();
+        ReleaseSynth();
+        // _queue is not disposed: the synth thread may still be in GetConsumingEnumerable, where a disposed queue
+        // throws, and a throw on that raw thread ends the process. It holds no native resources.
     }
 }

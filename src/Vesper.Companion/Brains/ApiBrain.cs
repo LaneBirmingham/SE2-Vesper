@@ -15,8 +15,6 @@ namespace Vesper.Companion.Brains;
 /// </summary>
 public sealed class ApiBrain : IBrain
 {
-    static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(120);
-
     readonly HttpClient _http;
     readonly string _url;
     readonly string _model;
@@ -32,10 +30,12 @@ public sealed class ApiBrain : IBrain
         Func<CancellationToken, Task<string>> snapshot, int history = 40, JsonObject? @params = null,
         HttpMessageHandler? handler = null)
     {
+        // The key goes out with every request: never in clear text past this PC or the LAN.
+        if (Endpoints.BaseProblem(apiBase) is { } problem) throw new ArgumentException(problem, nameof(apiBase));
         // httpx's timeouts: 30 s to connect, 120 s for each read (the first byte included: a thinking model is slow
         // to start), so the client's own timeout covers the headers and each line read has its own.
         handler ??= new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(30) };
-        _http = new HttpClient(handler) { Timeout = ReadTimeout };
+        _http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(120) };
         if (!string.IsNullOrEmpty(apiKey)) _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
         _url = apiBase.TrimEnd('/') + "/chat/completions";
         _model = model;
@@ -47,6 +47,14 @@ public sealed class ApiBrain : IBrain
     }
 
     public string Label { get; }
+
+    /// <summary>How long the endpoint may send nothing: the response headers, then each line (tests shorten it,
+    /// before the first turn).</summary>
+    internal TimeSpan ReadTimeout
+    {
+        get => _http.Timeout;
+        set => _http.Timeout = value;
+    }
 
     /// <summary>What the next request carries besides model, messages and tools (tests look at it).</summary>
     internal JsonObject Params => _params;
@@ -78,7 +86,8 @@ public sealed class ApiBrain : IBrain
         {
             _history.Add(new JsonObject { ["role"] = "user", ["content"] = text });
             var snap = await _snapshot(ct);
-            var system = Prompts.Persona + $"\nLocal time {DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture)}.\nLive snapshot (now):\n{snap}";
+            var system = Prompts.Persona + GameText.Rule + "\n"
+                         + $"\nLocal time {DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture)}.\nLive snapshot (now):\n{GameText.Frame(snap)}";
             var replyAll = new StringBuilder();
             for (var round = 0; round < 5; round++)
             {
@@ -186,8 +195,22 @@ public sealed class ApiBrain : IBrain
             var calls = new List<Slot>();
             var slots = new Dictionary<string, Slot>();
             using var reader = new StreamReader(await r.Content.ReadAsStreamAsync(ct), Encoding.UTF8);
-            while (await reader.ReadLineAsync(ct).AsTask().WaitAsync(ReadTimeout, ct) is { } line)
+            // A line that does not come in time is cancelled and observed, never left pending: the connection
+            // closes under it once the response is disposed, and that late fault, unobserved, would end the game.
+            using var stall = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            while (true)
             {
+                string? line;
+                stall.CancelAfter(ReadTimeout);
+                try
+                {
+                    line = await reader.ReadLineAsync(stall.Token).AsTask().WaitOrAbandonAsync(ReadTimeout, stall, ct);
+                }
+                catch (Exception e) when (e is TimeoutException or OperationCanceledException && !ct.IsCancellationRequested)
+                {
+                    throw new ApiException($"the chat endpoint sent nothing for {ReadTimeout.TotalSeconds:0} s");
+                }
+                if (line is null) break;
                 if (!line.StartsWith("data:", StringComparison.Ordinal)) continue;
                 var data = line[5..].Trim();
                 if (data == "[DONE]") break;

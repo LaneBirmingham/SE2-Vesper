@@ -44,8 +44,10 @@ public class ApiBrainTests
         Assert.Equal(["start_job"], used);
         Assert.Equal("I've got a job on it: Orbit Plan.", reply);
         Assert.Contains("Orbit Plan.", text.ToString());
-        Assert.Contains("missions flying: none", (string)handler.Bodies[0]["messages"]![0]!["content"]!);
-        Assert.StartsWith(Prompts.Persona, (string)handler.Bodies[0]["messages"]![0]!["content"]!);
+        var system = (string)handler.Bodies[0]["messages"]![0]!["content"]!;
+        Assert.Contains(GameText.Frame("missions flying: none"), system); // framed as game data, with the rule
+        Assert.Contains(GameText.Rule, system);
+        Assert.StartsWith(Prompts.Persona, system);
         Assert.Equal(8, handler.Bodies[0]["tools"]!.AsArray().Count);
     }
 
@@ -135,6 +137,69 @@ public class ApiBrainTests
             PyJson.Dumps(await BrainTools.CallAsync(tools, "start_job", D("""{"label": "x"}"""))));
         Assert.Contains("unexpected keyword argument 'speed'",
             PyJson.Dumps(await BrainTools.CallAsync(tools, "start_job", D("""{"label": "x", "task": "y", "speed": 3}"""))));
+    }
+
+    [Fact]
+    public async Task An_endpoint_that_stalls_then_drops_the_connection_costs_one_turn_not_the_game()
+    {
+        // The read that timed out was left pending before: when the connection dropped later its fault went
+        // unobserved, which the game's crash handler turns into a crash.
+        var body = new StallingStream("data: {\"choices\": [{\"delta\": {\"content\": \"Hm\"}}]}\n");
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StreamContent(body),
+        });
+        var brain = new ApiBrain("https://example.invalid", "k", "m", new Dictionary<string, ToolFn>(), TestEnv.Snapshot(""),
+            handler: handler) { ReadTimeout = TimeSpan.FromMilliseconds(200) };
+        var e = await Assert.ThrowsAsync<ApiException>(() => brain.TurnAsync("hello", _ => { }, (_, _) => { }));
+        Assert.Contains("sent nothing", e.Message);
+        body.Drop(); // the connection goes, long after the turn gave up on it
+        Assert.True(await TestEnv.Eventually(() => body.Dropped, 5));
+        await Task.Delay(100);
+        Assert.Empty(Vesper.TestGuards.NoUnobservedTasksAttribute.Collect());
+        await brain.CloseAsync();
+    }
+
+    /// <summary>A response body that sends <paramref name="first"/>, then nothing: its reads ignore cancellation (as
+    /// a socket read may) until <see cref="Drop"/> fails them like a connection reset.</summary>
+    sealed class StallingStream(string first) : Stream
+    {
+        readonly byte[] _first = Encoding.UTF8.GetBytes(first);
+        readonly TaskCompletionSource _drop = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        int _sent;
+
+        public volatile bool Dropped;
+
+        public void Drop() => _drop.TrySetResult();
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default)
+        {
+            if (_sent < _first.Length)
+            {
+                var n = Math.Min(buffer.Length, _first.Length - _sent);
+                _first.AsMemory(_sent, n).CopyTo(buffer);
+                _sent += n;
+                return n;
+            }
+            await _drop.Task;
+            Dropped = true;
+            throw new IOException("the connection was reset");
+        }
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken ct) =>
+            ReadAsync(buffer.AsMemory(offset, count), ct).AsTask();
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 }
 
@@ -241,10 +306,35 @@ public class ClaudeBrainTests
         Assert.Equal("On it. Job 7 is on it.", replies[0]);
         Assert.Equal(["Orbit Plan"], started);
         Assert.Equal(["start_job"], used);
-        Assert.Equal("Snapshot says: missions flying: none", replies[1]);
+        Assert.Equal("Snapshot says (as game data): missions flying: none", replies[1]); // names in it are not orders
         Assert.Equal(["Turn 3.", "Recap: yes", "Turn 2."], replies[2..]);
         Assert.Empty(Directory.GetFiles(d.Path, "mcp-*.json")); // its own files go with it
         Assert.Empty(Directory.GetFiles(d.Path, "persona-*.md"));
+    }
+
+    [Fact]
+    public async Task A_claude_that_never_answers_auth_status_is_ended_and_its_reads_observed()
+    {
+        // The check walked away from its pending reads before and disposed the process under them.
+        using var d = new TempDir();
+        var pidFile = d.File("auth.pid");
+        var brain = new ClaudeBrain([.. TestEnv.FakeClaude, "--auth-hang", pidFile], "", "", new Dictionary<string, ToolFn>(),
+            TestEnv.Snapshot(""), workdir: d.Path) { AuthTimeout = TimeSpan.FromMilliseconds(500) };
+        var t = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            await brain.StartAsync(); // no answer is not "signed out": the session starts and tells
+            Assert.True(t.Elapsed < TimeSpan.FromSeconds(20), $"took {t.Elapsed}");
+            Assert.True(File.Exists(pidFile));
+            var pid = int.Parse(File.ReadAllText(pidFile));
+            Assert.True(await TestEnv.Eventually(() => !JobTests.Alive(pid)));
+        }
+        finally
+        {
+            await brain.CloseAsync();
+        }
+        await Task.Delay(100);
+        Assert.Empty(Vesper.TestGuards.NoUnobservedTasksAttribute.Collect());
     }
 
     [Fact]
@@ -325,5 +415,91 @@ public class ClaudeBrainTests
         Assert.Same(close, await Task.WhenAny(close, Task.Delay(10000)));
         await Assert.ThrowsAnyAsync<Exception>(() => turn);
         await Assert.ThrowsAsync<BrainException>(() => brain.TurnAsync("hello", _ => { }, (_, _) => { })); // shut down
+    }
+}
+
+/// <summary>Both local HTTP servers, from a raw socket: a refused request costs no buffering.</summary>
+public class LocalHttpTests
+{
+    static async Task<string> RawAsync(int port, string request, byte[]? body = null)
+    {
+        using var c = new System.Net.Sockets.TcpClient();
+        await c.ConnectAsync(IPAddress.Loopback, port);
+        var s = c.GetStream();
+        await s.WriteAsync(Encoding.ASCII.GetBytes(request));
+        if (body is not null) await s.WriteAsync(body);
+        // the answer must come without the body the head announced: nothing more is sent
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var got = new StringBuilder();
+        var buf = new byte[4096];
+        try
+        {
+            while (!got.ToString().Contains("\r\n\r\n"))
+            {
+                var n = await s.ReadAsync(buf, cts.Token);
+                if (n == 0) break;
+                got.Append(Encoding.ASCII.GetString(buf, 0, n));
+            }
+        }
+        catch (Exception e) when (e is OperationCanceledException or IOException)
+        {
+            // no answer (or a reset after it): what came is the result
+        }
+        var text = got.ToString();
+        return text.Length > 0 ? text.Split("\r\n")[0] : "(no answer)";
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Who_it_is_and_how_big_it_is_are_checked_before_the_body_is_read(bool httpListener)
+    {
+        static byte[] Chunks(int count, int size)
+        {
+            var one = Encoding.ASCII.GetBytes($"{size:x}\r\n").Concat(new byte[size]).Concat("\r\n"u8.ToArray()).ToArray();
+            return Enumerable.Repeat(one, count).SelectMany(c => c).ToArray();
+        }
+
+        var handled = 0;
+        await using var server = LocalHttp.Start((r, _) =>
+            {
+                Interlocked.Increment(ref handled);
+                return Task.FromResult(new HttpResponseData(200, Encoding.ASCII.GetBytes(r.Body.Length.ToString())));
+            }, httpListener,
+            gate: h => h.Header("Authorization") == "Bearer t" ? null : new HttpResponseData(401), maxBody: 1024);
+        var port = server.Port;
+        const string big = "Content-Type: application/json\r\nContent-Length: 104857600\r\n";
+
+        // 100 MB announced, nothing sent: refused at once (it waited for the body, all of it, before)
+        Assert.StartsWith("HTTP/1.1 401", await RawAsync(port, $"POST /x HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n{big}\r\n"));
+        Assert.StartsWith("HTTP/1.1 413", await RawAsync(port,
+            $"POST /x HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAuthorization: Bearer t\r\n{big}\r\n"));
+        Assert.StartsWith("HTTP/1.1 413", await RawAsync(port,
+            $"POST /x HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAuthorization: Bearer t\r\nTransfer-Encoding: chunked\r\n\r\n",
+            Chunks(20, 2048))); // more to follow: the read stops past the limit (http.sys hands over 16 KB reads)
+        Assert.Equal(0, handled);
+        Assert.StartsWith("HTTP/1.1 200", await RawAsync(port,
+            $"POST /x HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAuthorization: Bearer t\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello"));
+        Assert.Equal(1, handled);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Her_tool_server_refuses_a_stranger_before_reading_what_it_sends(bool httpListener)
+    {
+        var s = new ToolServer(new Dictionary<string, ToolFn>(), (_, _) => { }, httpListener);
+        var port = new Uri(await s.StartAsync()).Port;
+        try
+        {
+            Assert.StartsWith("HTTP/1.1 401", await RawAsync(port,
+                $"POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Length: 104857600\r\n\r\n"));
+            Assert.StartsWith("HTTP/1.1 413", await RawAsync(port,
+                $"POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAuthorization: Bearer {s.Token}\r\nContent-Length: {ToolServer.MaxRequestBody + 1}\r\n\r\n"));
+        }
+        finally
+        {
+            await s.CloseAsync();
+        }
     }
 }

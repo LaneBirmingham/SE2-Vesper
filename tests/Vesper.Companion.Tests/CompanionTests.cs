@@ -516,3 +516,235 @@ public class HostingTests
         await c.DisposeAsync();
     }
 }
+
+/// <summary>Push-to-talk and the in-game chat line, with a fake microphone and a chat line that hooks nothing.</summary>
+public class InputTests
+{
+    sealed class FakeMic : IMicrophone
+    {
+        public string Name => "Fake Mic";
+        public float Level => 0;
+        public volatile bool On;
+        public bool Recording => On;
+        public int Begins, Ends;
+        public volatile bool FailOnce;
+
+        public void Start()
+        {
+        }
+
+        public void Begin()
+        {
+            Begins++;
+            On = true;
+        }
+
+        public float[] End()
+        {
+            Ends++;
+            if (FailOnce)
+            {
+                FailOnce = false;
+                throw new IOException("the microphone was unplugged");
+            }
+            On = false;
+            return new float[1600];
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+
+    sealed class Ears : ITranscriber
+    {
+        public string Transcribe(float[] samples) => "hello from the mic";
+
+        public void Dispose()
+        {
+        }
+    }
+
+    sealed class MicVoice : IVoiceFactory
+    {
+        public FakeMic Mic { get; } = new();
+        public FakeSpeaker Speaker { get; } = new();
+        public IMicrophone OpenMicrophone(string device) => Mic;
+        public IReadOnlyList<string> Microphones() => [Mic.Name];
+        public Task<ITranscriber> LoadTranscriberAsync(string path, IProgress<ModelProgress>? progress, CancellationToken ct) =>
+            Task.FromResult<ITranscriber>(new Ears());
+        public Task<ISpeaker> LoadSpeakerAsync(string voice, string rate, float volume, IProgress<ModelProgress>? progress, CancellationToken ct) =>
+            Task.FromResult<ISpeaker>(Speaker);
+        public IReadOnlyList<VoiceInfo> Voices() => [new("af_heart", "American English, female")];
+        public bool TranscriberDownloaded => true;
+        public bool VoiceDownloaded => true;
+    }
+
+    sealed class Rig
+    {
+        public required Companion C { get; init; }
+        public required MicVoice Voice { get; init; }
+        public required TalkBrain Brain { get; init; }
+        public List<(string, string)> Lines { get; } = [];
+        public volatile Action<string, string>? Line;
+
+        public bool Said(string who, Func<string, bool> text)
+        {
+            lock (Lines) return Lines.Any(l => l.Item1 == who && text(l.Item2));
+        }
+
+        public bool Heard(string text)
+        {
+            lock (Brain.Heard) return Brain.Heard.Contains(text);
+        }
+    }
+
+    static Rig Make(TempDir d)
+    {
+        Rig? rig = null;
+        var voice = new MicVoice();
+        var brain = new TalkBrain();
+        var c = new Companion(new CompanionOptions
+        {
+            Config = new Config(), Voice = voice, DataDir = d.Path, Jobs = new JobCli(d.Path), UseKeys = false,
+            Link = new FakeLink((m, _) => m == "hud.set" ? null : throw new LinkNotConnectedException("no game")),
+            Credentials = new MemoryCredentials(), Brain = brain,
+            Log = (who, text) => { lock (rig!.Lines) rig.Lines.Add((who, text)); },
+            // the line's own thread and message loop run, but no keyboard hook is installed
+            ChatLine = (onEvent, closeVk) =>
+            {
+                rig!.Line = onEvent;
+                return new TypeCapture(onEvent, closeVk) { InstallHook = _ => 1, RemoveHook = _ => { }, KeyDown = _ => false };
+            },
+        });
+        rig = new Rig { C = c, Voice = voice, Brain = brain };
+        return rig;
+    }
+
+    [Fact]
+    public async Task A_push_to_talk_released_while_the_chat_line_is_open_ends_the_recording()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var d = new TempDir();
+        var r = Make(d);
+        var c = r.C;
+        c.Start();
+        try
+        {
+            Assert.True(await TestEnv.Eventually(() => r.Said("system", t => t == "microphone: Fake Mic")));
+            c.Key("ptt", true);
+            Assert.True(await TestEnv.Eventually(() => r.Voice.Mic.Recording && c.Hud.State.Mode == "listening"));
+            c.Key("chat", true); // the chat line opens mid-recording
+            Assert.True(await TestEnv.Eventually(() => r.Line is not null && c.Hud.State.Typed is not null));
+            c.Key("ptt", false); // released while typing: dropped before, the recording ran on
+            Assert.True(await TestEnv.Eventually(() => !r.Voice.Mic.Recording && c.Hud.State.Mode == "idle"));
+            Assert.Equal(1, r.Voice.Mic.Ends);
+            r.Line!("cancel", "");
+            Assert.True(await TestEnv.Eventually(() => c.Hud.State.Typed is null));
+            c.Key("ptt", true);
+            c.Key("ptt", false);
+            Assert.True(await TestEnv.Eventually(() => r.Heard("hello from the mic")));
+            Assert.Equal(2, r.Voice.Mic.Begins);
+        }
+        finally
+        {
+            await c.StopAsync();
+            c.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task A_microphone_failing_costs_one_turn_not_her_input()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var d = new TempDir();
+        var r = Make(d);
+        var c = r.C;
+        c.Start();
+        try
+        {
+            Assert.True(await TestEnv.Eventually(() => r.Said("system", t => t == "microphone: Fake Mic")));
+            r.Voice.Mic.FailOnce = true;
+            c.Key("ptt", true);
+            c.Key("ptt", false);
+            Assert.True(await TestEnv.Eventually(() => r.Said("error", t => t.Contains("unplugged"))));
+            Assert.True(await TestEnv.Eventually(() => !r.Voice.Mic.Recording && c.Hud.State.Mode == "idle"));
+            Assert.Contains("unplugged", c.Hud.State.Note);
+            c.Send("still there?"); // the loop is alive
+            Assert.True(await TestEnv.Eventually(() => r.Heard("still there?")));
+            Assert.False(c.Completion.IsCompleted);
+        }
+        finally
+        {
+            await c.StopAsync();
+            c.Dispose();
+        }
+    }
+}
+
+/// <summary>The chat line's hook, with stand-ins for SetWindowsHookEx and the keyboard state.</summary>
+public class ChatLineTests
+{
+    [Fact]
+    public async Task A_hook_that_comes_after_start_gave_up_is_taken_off()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var late = new ManualResetEventSlim();
+        var removed = new List<IntPtr>();
+        var cap = new TypeCapture((_, _) => { })
+        {
+            StartWait = TimeSpan.FromMilliseconds(50),
+            InstallHook = _ =>
+            {
+                late.Wait(TimeSpan.FromSeconds(10)); // SetWindowsHookEx slow under load
+                return 42;
+            },
+            RemoveHook = h => { lock (removed) removed.Add(h); },
+            KeyDown = _ => false,
+        };
+        Assert.False(cap.Start());
+        late.Set();
+        Assert.True(await TestEnv.Eventually(() => { lock (removed) return removed.Contains(42); }));
+    }
+
+    [Fact]
+    public void A_key_press_the_hook_never_saw_closes_the_line_as_lost()
+    {
+        // Windows removes a low-level hook that is slow to answer, without telling: the keys go to the game again
+        // while the HUD still shows the line open.
+        var down = new bool[256];
+        var events = new List<(string, string)>();
+        var cap = new TypeCapture((k, t) => events.Add((k, t))) { KeyDown = vk => down[vk] };
+        cap.HookSaw(1000);
+        cap.Watch(1100);
+        down['A'] = true; // pressed, and the hook saw nothing since 1000
+        cap.Watch(1500);
+        cap.Watch(1900);
+        Assert.Empty(events); // not at once: give it the time
+        cap.Watch(2000);
+        Assert.Equal([(TypeCapture.Lost, "")], events);
+        cap.Watch(3000);
+        Assert.Single(events);
+    }
+
+    [Fact]
+    public void A_press_the_hook_saw_late_is_not_lost()
+    {
+        var down = new bool[256];
+        var events = new List<(string, string)>();
+        var cap = new TypeCapture((k, t) => events.Add((k, t))) { KeyDown = vk => down[vk] };
+        cap.HookSaw(1000);
+        down['A'] = true;
+        cap.Watch(1500); // unseen so far
+        cap.HookSaw(1600); // the hook had its turn
+        cap.Watch(1700);
+        cap.Watch(2500);
+        down['A'] = false;
+        cap.Watch(2600);
+        down['B'] = true;
+        cap.HookSaw(2650); // and this one it saw as it went down
+        cap.Watch(2700);
+        cap.Watch(3300);
+        Assert.Empty(events);
+    }
+}

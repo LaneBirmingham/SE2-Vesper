@@ -19,6 +19,9 @@ public sealed class ModelDownloadException(string message, Exception? inner = nu
 /// <item>Resumable: a cut download continues from the bytes on disk (HTTP Range), in this run (a few retries) or the
 /// next.</item>
 /// <item>One download per model at a time, across processes too (the CLI and the game can both ask).</item>
+/// <item>Only a verified model reaches sherpa-onnx, which ends the whole process (the game) on one it cannot read.
+/// A verified download's files are remembered by path, size and write time; a file that changed since (or a copy
+/// from before that record) is hashed again before use, and a damaged one fetched again.</item>
 /// </list>
 /// </summary>
 internal sealed class ModelStore
@@ -74,31 +77,49 @@ internal sealed class ModelStore
         return Path.Combine(local, "se2-vesper", "models");
     }
 
-    /// <summary>All files there with their exact sizes. Their hashes were checked when they were downloaded (the
-    /// folder only gets its final name after that), so this does not read 650 MB on every start.</summary>
+    /// <summary>All files there with their exact sizes (downloaded; whether still intact is
+    /// <see cref="EnsureAsync"/>'s check).</summary>
     public bool IsReady(ModelSpec m)
     {
         var dir = m.PathOf(Root);
         return Directory.Exists(dir) && m.Files.All(f => SizeOf(Path.Combine(dir, f.Name)) == f.Size);
     }
 
-    /// <summary>Downloads the model unless it is ready; returns its folder.</summary>
+    /// <summary>Downloaded, and every file as it was when its sha256 was checked: no need to read 650 MB again.</summary>
+    bool Verified(ModelSpec m) => IsReady(m) && Remembered(m, StampOf(m, m.PathOf(Root)));
+
+    /// <summary>Downloads the model unless it is there and intact; returns its folder.</summary>
     public async Task<string> EnsureAsync(ModelSpec m, IProgress<ModelProgress>? progress, CancellationToken ct)
     {
         var dir = m.PathOf(Root);
-        if (IsReady(m))
+        if (Verified(m))
             return dir;
         var busy = _busy.GetOrAdd(m.Folder, _ => new SemaphoreSlim(1, 1));
         await busy.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if (IsReady(m))
+            if (Verified(m))
                 return dir;
             Directory.CreateDirectory(Root);
             using (await LockAsync(m, progress, ct).ConfigureAwait(false))
             {
                 if (IsReady(m))
-                    return dir;
+                {
+                    var stamp = StampOf(m, dir);
+                    if (Remembered(m, stamp))
+                        return dir;
+                    // Changed since it was verified (or downloaded before the record was kept): hashed again, since
+                    // sherpa-onnx ends the process on a model it cannot read. Damaged files are fetched again below.
+                    progress?.Report(new ModelProgress(m.Label, ModelStage.Verify, m.TotalBytes, m.TotalBytes));
+                    var damaged = await DamagedAsync(m, dir, ct).ConfigureAwait(false);
+                    if (damaged.Count == 0)
+                    {
+                        Remember(m, stamp);
+                        return dir;
+                    }
+                    foreach (var f in damaged)
+                        File.Delete(Path.Combine(dir, f.Name));
+                }
                 await DownloadAsync(m, progress, ct).ConfigureAwait(false);
             }
             return dir;
@@ -157,6 +178,7 @@ internal sealed class ModelStore
         if (Directory.Exists(dir))
             Directory.Delete(dir, recursive: true); // only an incomplete one gets here, its files were salvaged
         Directory.Move(partial, dir);
+        Remember(m, StampOf(m, dir)); // every file's sha256 was checked on the way in: as they are now, they are good
     }
 
     /// <summary>One file into <paramref name="part"/>, resuming from what is there; checks size and sha256.</summary>
@@ -245,11 +267,6 @@ internal sealed class ModelStore
     {
         if (!Directory.Exists(dir))
             throw new DirectoryNotFoundException($"the model folder {dir} does not exist");
-        string Stamp(ModelFile f)
-        {
-            var info = new FileInfo(Path.Combine(dir, f.Name));
-            return info.Exists ? $"{info.FullName}|{info.Length}|{info.LastWriteTimeUtc.Ticks}" : "";
-        }
         foreach (var f in m.Files)
         {
             long size = SizeOf(Path.Combine(dir, f.Name));
@@ -258,32 +275,60 @@ internal sealed class ModelStore
                     ? $"{dir} is not a copy of the {m.Label} model: {f.Name} is missing"
                     : $"{dir} is not a copy of the {m.Label} model: {f.Name} is {size:N0} bytes, expected {f.Size:N0}");
         }
-        var marker = Path.Combine(Root, $"{m.Folder}.verified-copies.txt");
-        var stamp = string.Join("\n", m.Files.Select(Stamp));
-        try
-        {
-            if (File.Exists(marker) && File.ReadAllText(marker).Split("\n\n").Contains(stamp))
-                return;
-        }
-        catch (IOException)
-        {
-            // an unreadable marker only costs a re-hash
-        }
+        var stamp = StampOf(m, dir);
+        if (Remembered(m, stamp))
+            return;
+        if ((await DamagedAsync(m, dir, ct).ConfigureAwait(false)).FirstOrDefault() is { } bad)
+            throw new InvalidDataException(
+                $"{dir} is not a copy of the {m.Label} model: {bad.Name} differs from the one Vesper uses");
+        Remember(m, stamp);
+    }
+
+    /// <summary>The files in <paramref name="dir"/> whose sha256 is not the model's (empty: all intact).</summary>
+    static async Task<List<ModelFile>> DamagedAsync(ModelSpec m, string dir, CancellationToken ct)
+    {
+        var damaged = new List<ModelFile>();
         foreach (var f in m.Files)
         {
             using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             await HashFileAsync(Path.Combine(dir, f.Name), sha, ct).ConfigureAwait(false);
-            var hex = Convert.ToHexStringLower(sha.GetHashAndReset());
-            if (hex != f.Sha256)
-                throw new InvalidDataException(
-                    $"{dir} is not a copy of the {m.Label} model: {f.Name} differs from the one Vesper uses");
+            if (Convert.ToHexStringLower(sha.GetHashAndReset()) != f.Sha256)
+                damaged.Add(f);
         }
+        return damaged;
+    }
+
+    /// <summary>The verified sets of files, one per entry: each file's path, size and write time. A copy whose stamp
+    /// is there is as it was when it was hashed, so it is not read again; any change to a file changes its stamp.</summary>
+    string Marker(ModelSpec m) => Path.Combine(Root, $"{m.Folder}.verified-copies.txt");
+
+    static string StampOf(ModelSpec m, string dir) => string.Join("\n", m.Files.Select(f =>
+    {
+        var info = new FileInfo(Path.Combine(dir, f.Name));
+        return info.Exists ? $"{info.FullName}|{info.Length}|{info.LastWriteTimeUtc.Ticks}" : "";
+    }));
+
+    bool Remembered(ModelSpec m, string stamp)
+    {
+        try
+        {
+            var marker = Marker(m);
+            return File.Exists(marker) && File.ReadAllText(marker).Split("\n\n").Contains(stamp);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false; // an unreadable marker only costs a re-hash
+        }
+    }
+
+    void Remember(ModelSpec m, string stamp)
+    {
         try
         {
             Directory.CreateDirectory(Root);
-            File.AppendAllText(marker, stamp + "\n\n");
+            File.AppendAllText(Marker(m), stamp + "\n\n");
         }
-        catch (IOException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             // verified anyway; the next start hashes again
         }

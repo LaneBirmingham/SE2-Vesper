@@ -84,7 +84,7 @@ public sealed class JobManager
         var job = new Job(++_ids, trimmed.Length > 0 ? trimmed : "job", task.Trim(), ship, situation);
         if (situationTime is { } t) job.SituationTime = t;
         Jobs.Add(job);
-        _ = RunGuardedAsync(job);
+        RunGuardedAsync(job).Forget(_onError);
         _onChange();
         return job;
     }
@@ -98,7 +98,14 @@ public sealed class JobManager
         }
         catch (Exception e)
         {
-            _onError?.Invoke(e);
+            try
+            {
+                _onError?.Invoke(e);
+            }
+            catch (Exception)
+            {
+                // the error sink failing must not fault this task in turn
+            }
         }
     }
 
@@ -116,25 +123,90 @@ public sealed class JobManager
     /// <summary>The job's brief: the worker rules, the live situation, the mission reference and the task.</summary>
     public string Prompt(Job job) => WorkerBrief.Format(job, Path.GetFullPath(Scratch).Replace('\\', '/'), _cli.Command);
 
-    /// <summary>The headless agent, kept lean: only the tools it needs (no MCP servers, no user plugins or hooks), so it
-    /// starts in a few seconds and does not spend turns on tools it may not use. The prompt goes in on stdin.</summary>
+    /// <summary>The vesper subcommands a job may run: reading the game and the ship files, missions, the holo table,
+    /// ship setup edits (Python's documented job surface). Not setting her up, the plugin's install switches, the
+    /// skill, the launcher or raw archive writes.</summary>
+    internal static readonly string[] JobCommands =
+    [
+        "live", "mission", "holo", "game", "blueprints", "worlds", "ships", "info", "blocks", "actions", "groups",
+        "validate", "suggest", "apply", "group", "toolbar", "rename", "rename-grid", "rename-blueprint", "backups",
+        "restore", "catalog", "spec-help", "vrb dump", "link status", "--help", "--version",
+    ];
+
+    /// <summary>Refused whatever the settings allow (a deny rule beats an allow rule): what reaches past the game and
+    /// the ship files, and the switch that writes a world the game has loaded.</summary>
+    internal static readonly string[] DeniedCommands =
+    [
+        "companion", "link install", "link enable", "link disable", "link uninstall", "link autoload", "link build",
+        "launcher", "install-skill", "perf", "vrb pack",
+    ];
+
+    /// <summary>
+    /// The headless agent, kept lean: only the tools it needs (no MCP servers, no user plugins or hooks), so it starts
+    /// in a few seconds and does not spend turns on tools it may not use. The prompt goes in on stdin.
+    /// <para>Its brief carries text from the game (ship and block names anyone can type), so what it may do is
+    /// narrowed to the job: anything not allowed here is refused (<c>dontAsk</c>, not <c>acceptEdits</c>, which would
+    /// let it write anywhere in the workspace); it writes only in the jobs folder; its Bash runs only the vesper
+    /// commands above; and it loads the workspace's shared settings only, never <c>.claude/settings.local.json</c>,
+    /// which a job could write to plant hooks for the next one.</para>
+    /// </summary>
     public List<string> Command(Job job)
     {
         // Claude Code's native installer puts it in ~/.local/bin, which a game started from Steam may not have on PATH.
         var exe = Exe.Which(_cfg.Agent) ?? (JobSetup.IsClaude(_cfg.Agent) ? Brains.BrainFactory.FindClaude(_cfg.Agent) : null)
                   ?? _cfg.Agent;
-        var allowed = _cfg.AgentTools.ToList();
-        var cliTool = $"Bash({_cli.Command}:*)";
-        if (!allowed.Contains(cliTool)) allowed.Insert(0, cliTool);
+        var clis = new List<string> { _cli.Command };
+        var allowed = new List<string>();
+        foreach (var tool in _cfg.AgentTools.Prepend($"Bash({_cli.Command}:*)").Append("Write"))
+        {
+            foreach (var rule in Scoped(tool, clis))
+                if (!allowed.Contains(rule)) allowed.Add(rule);
+        }
+        var denied = clis.SelectMany(c => DeniedCommands.Select(d => $"Bash({c} {d}:*)")).Append("Bash(*--skip-game-check*)").ToList();
         List<string> cmd =
         [
-            exe, "-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits",
-            "--tools", string.Join(",", _cfg.AgentBuiltinTools), "--allowedTools", .. allowed,
-            "--strict-mcp-config", "--setting-sources", "project,local", "--no-session-persistence",
+            exe, "-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "dontAsk",
+            "--tools", string.Join(",", _cfg.AgentBuiltinTools), "--allowedTools", .. allowed, "--disallowedTools", .. denied,
+            "--strict-mcp-config", "--setting-sources", "project", "--no-session-persistence",
         ];
         if (_cfg.AgentModel.Length > 0) cmd.AddRange(["--model", _cfg.AgentModel]);
         if (_cfg.AgentEffort.Length > 0) cmd.AddRange(["--effort", _cfg.AgentEffort]);
         return cmd;
+    }
+
+    /// <summary>One <c>agent_tools</c> entry as the rules a job gets. The settings name tools plainly (as Python's did,
+    /// and companion.json files keep them so): writing becomes writing in the jobs folder (an Edit rule, which covers
+    /// the Write tool), reading the workspace and the jobs folder, and Bash with the vesper CLI the job commands.
+    /// Anything else stays as the player wrote it.</summary>
+    IEnumerable<string> Scoped(string tool, List<string> clis)
+    {
+        var jobs = RulePath(Scratch);
+        switch (tool.Trim())
+        {
+            case "Write" or "Edit":
+                return [$"Edit({jobs}/**)"];
+            case "Read" or "Grep" or "Glob":
+                return [$"Read({RulePath(_cli.Workspace)}/**)", $"Read({jobs}/**)"];
+        }
+        if (tool.StartsWith("Bash(", StringComparison.Ordinal) && tool.EndsWith(":*)", StringComparison.Ordinal))
+        {
+            var prefix = tool[5..^3].Trim();
+            if (prefix == _cli.Command || prefix == "vesper" || prefix.EndsWith(" vesper", StringComparison.Ordinal))
+            {
+                if (!clis.Contains(prefix)) clis.Add(prefix);
+                return JobCommands.Select(c => $"Bash({prefix} {c}:*)");
+            }
+        }
+        return [tool];
+    }
+
+    /// <summary>A folder as a permission rule's absolute path: <c>C:\Users\x</c> is <c>//c/Users/x</c> (Claude Code
+    /// matches Windows paths in their POSIX form).</summary>
+    internal static string RulePath(string dir)
+    {
+        var p = Path.GetFullPath(dir).Replace('\\', '/').TrimEnd('/');
+        if (p.Length >= 2 && p[1] == ':') p = "/" + char.ToLowerInvariant(p[0]) + p[2..];
+        return "/" + p;
     }
 
     async Task RunAsync(Job job)
@@ -143,11 +215,15 @@ public sealed class JobManager
         var logPath = Path.Combine(Scratch, $"job-{(long)job.Started}-{job.Id}.jsonl");
         var log = new StreamWriter(logPath, false, new UTF8Encoding(false)) { NewLine = Environment.NewLine };
         var logGate = new object();
+        var logClosed = false;
         void Log(string line)
         {
-            lock (logGate) log.WriteLine(line);
+            // a line can still come in after the job ended (a read that outlived a timeout): it is dropped
+            lock (logGate)
+                if (!logClosed) log.WriteLine(line);
         }
         JsonNode? result = null;
+        Task? read = null, stderr = null;
         try
         {
             var cmd = Command(job);
@@ -165,7 +241,7 @@ public sealed class JobManager
             var proc = _children.Start(psi);
             job.Proc = proc;
             // the agent's errors go into the transcript too
-            var stderr = System.Threading.Tasks.Task.Run(async () =>
+            stderr = System.Threading.Tasks.Task.Run(async () =>
             {
                 try
                 {
@@ -181,11 +257,11 @@ public sealed class JobManager
             await proc.StandardInput.FlushAsync();
             proc.StandardInput.Close();
             _onChange();
-            var read = ReadAsync(job, proc, Log, ev => result = ev);
+            read = ReadAsync(job, proc, Log, ev => result = ev);
             var timedOut = false;
             try
             {
-                await read.WaitAsync(TimeSpan.FromSeconds(_cfg.JobTimeoutS));
+                await read.WaitOrAbandonAsync(TimeSpan.FromSeconds(_cfg.JobTimeoutS), null);
             }
             catch (TimeoutException)
             {
@@ -230,7 +306,15 @@ public sealed class JobManager
         }
         finally
         {
-            lock (logGate) log.Dispose();
+            // Its reads end before the process and the log go (the tree is killed by now, so the pipes close), or
+            // are observed: a late line or a read under a disposed stream, unobserved, would end the game.
+            if (job.Proc is { } p) await ChildProcesses.KillTreeAsync(p, TimeSpan.FromSeconds(2));
+            await Background.SettleAsync(TimeSpan.FromSeconds(2), read, stderr);
+            lock (logGate)
+            {
+                logClosed = true;
+                log.Dispose();
+            }
             job.Ended = Py.Now();
             job.Proc?.Dispose();
             job.Proc = null;
@@ -284,7 +368,9 @@ public static class WorkerBrief
         {
             ["scratch"] = scratch,
             ["age"] = Py.F(Math.Max(0.0, job.Started - job.SituationTime)),
-            ["situation"] = job.Situation.Length > 0 ? job.Situation : "(not available: read it with the CLI)",
+            // framed as game data: ship and block names in it are anyone's text, never the job's instructions
+            ["situation"] = job.Situation.Length > 0 ? GameText.Rule + "\n" + GameText.Frame(job.Situation)
+                : "(not available: read it with the CLI)",
             ["mission_doc"] = Prompts.MissionDoc,
             ["label"] = job.Label,
             ["ship_line"] = job.Ship.Length > 0 ? $" (ship: {job.Ship})" : "",

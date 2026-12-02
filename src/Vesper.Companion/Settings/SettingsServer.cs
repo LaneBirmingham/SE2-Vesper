@@ -25,6 +25,9 @@ internal sealed class SettingsServer : IAsyncDisposable
 {
     const string PageResource = "Vesper.Companion.Settings.page.html";
 
+    /// <summary>The largest request body the page sends (a setting, a key, a typed line are far smaller).</summary>
+    internal const int MaxRequestBody = 64 * 1024;
+
     static readonly Lazy<string> PageHtml = new(() =>
     {
         using var s = typeof(SettingsServer).Assembly.GetManifestResourceStream(PageResource)
@@ -43,7 +46,7 @@ internal sealed class SettingsServer : IAsyncDisposable
     public static SettingsServer Start(CompanionHost host, int port, bool tryHttpListener = true)
     {
         var s = new SettingsServer(host);
-        s._http = LocalHttp.Start(s.HandleAsync, tryHttpListener, port, tries: 20);
+        s._http = LocalHttp.Start(s.HandleAsync, tryHttpListener, port, tries: 20, gate: s.Guard, maxBody: MaxRequestBody);
         s._port = s._http.Port;
         return s;
     }
@@ -63,24 +66,36 @@ internal sealed class SettingsServer : IAsyncDisposable
 
     // ------------------------------------------------------------------ the guard
 
-    internal async Task<HttpResponseData> HandleAsync(HttpRequestData req, CancellationToken ct)
+    /// <summary>Everything above that a request's head shows (address, token, origin, method, type), checked before its
+    /// body is read; null lets it through.</summary>
+    internal HttpResponseData? Guard(HttpRequestData req) => Check(req, out _);
+
+    HttpResponseData? Check(HttpRequestData req, out string rest)
     {
+        rest = "";
         var port = _port;
         if (port == 0 || !SameServer(req.Header("Host"), port, "")) return Text(421, "this page answers only on its own address");
-        if (!TokenPath(req.Path, out var rest)) return Text(404, "not found");
+        if (!TokenPath(req.Path, out var after)) return Text(404, "not found");
         var origin = req.Header("Origin");
         if (origin is not null && !SameServer(origin, port, "http://")) return Text(403, "refused: another site");
         if (string.Equals(req.Header("Sec-Fetch-Site"), "cross-site", StringComparison.OrdinalIgnoreCase))
             return Text(403, "refused: another site");
-        if (rest is null) return Redirect($"/{_token}/");
-        var read = req.Method is "GET" or "HEAD";
-        if (!read)
+        if (after is null) return Redirect($"/{_token}/");
+        if (req.Method is not ("GET" or "HEAD"))
         {
             if (req.Method != "POST") return Text(405, "GET or POST");
             if (origin is null) return Text(403, "refused: a change must come from the page");
             if (!(req.Header("Content-Type") ?? "").StartsWith("application/json", StringComparison.OrdinalIgnoreCase))
                 return Text(415, "JSON only");
         }
+        rest = after;
+        return null;
+    }
+
+    internal async Task<HttpResponseData> HandleAsync(HttpRequestData req, CancellationToken ct)
+    {
+        if (Check(req, out var rest) is { } refused) return refused;
+        var read = req.Method is "GET" or "HEAD";
         if (rest.Length == 0) return read ? Page() : Text(405, "GET");
         if (rest.StartsWith("api/", StringComparison.Ordinal))
             return await _api.HandleAsync(req.Method, rest[4..], req.Query, req.Body, ct).ConfigureAwait(false);

@@ -15,6 +15,9 @@ public sealed class ToolServer : IAsyncDisposable
 {
     public const string Name = "vesper";
 
+    /// <summary>The largest request taken (a tool call is a few hundred bytes).</summary>
+    internal const int MaxRequestBody = 1024 * 1024;
+
     /// <summary>MCP protocol versions this server speaks (it echoes the client's when it is one of them).</summary>
     public static readonly IReadOnlyList<string> Protocols = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
@@ -43,7 +46,7 @@ public sealed class ToolServer : IAsyncDisposable
 
     public Task<string> StartAsync()
     {
-        _server ??= LocalHttp.Start(HandleAsync, _tryHttpListener);
+        _server ??= LocalHttp.Start(HandleAsync, _tryHttpListener, gate: Gate, maxBody: MaxRequestBody);
         Url = $"http://127.0.0.1:{_server.Port}/mcp";
         return Task.FromResult(Url);
     }
@@ -72,9 +75,18 @@ public sealed class ToolServer : IAsyncDisposable
     static HttpResponseData Json(JsonNode node, int status = 200, Dictionary<string, string>? headers = null) =>
         new(status, Encoding.UTF8.GetBytes(PyJson.Dumps(node)), "application/json; charset=utf-8", headers);
 
-    async Task<HttpResponseData> HandleAsync(HttpRequestData r, CancellationToken ct)
+    /// <summary>The path and the token, checked before a body is read (null: on to <see cref="HandleAsync"/>).</summary>
+    HttpResponseData? Gate(HttpRequestData r)
     {
         if (r.Path != "/mcp") return new HttpResponseData(404);
+        if (r.Method is not ("GET" or "POST" or "DELETE"))
+            return new HttpResponseData(405, Headers: new Dictionary<string, string> { ["Allow"] = "GET, POST, DELETE" });
+        return Authorized(r) ? null : new HttpResponseData(401);
+    }
+
+    async Task<HttpResponseData> HandleAsync(HttpRequestData r, CancellationToken ct)
+    {
+        if (Gate(r) is { } refused) return refused;
         switch (r.Method)
         {
             case "GET": // no server-to-client stream: tools only

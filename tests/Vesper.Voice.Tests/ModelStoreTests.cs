@@ -211,6 +211,46 @@ public sealed class ModelStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task A_file_changed_at_its_size_is_hashed_again_and_fetched_again()
+    {
+        // Same size, different bytes (a disk error, a tool rewriting it): the sizes alone would hand it to sherpa-onnx,
+        // which ends the game on a model it cannot read.
+        await Store().EnsureAsync(_model, null, CancellationToken.None);
+        var tokens = Path.Combine(Final, "tokens.txt");
+        var bytes = File.ReadAllBytes(tokens);
+        bytes[0] ^= 1;
+        File.WriteAllBytes(tokens, bytes);
+        File.SetLastWriteTimeUtc(tokens, DateTime.UtcNow.AddMinutes(1)); // the stamp changes even on a coarse clock
+        Assert.True(Store().IsReady(_model));
+        _server.Requests.Clear();
+        var reports = new ConcurrentQueue<ModelProgress>();
+        await Store().EnsureAsync(_model, new SyncProgress(reports.Enqueue), CancellationToken.None);
+        AssertComplete();
+        Assert.Equal(["/org/repo/resolve/rev1/tokens.txt"], _server.Requests.Select(r => r.Path));
+        Assert.Contains(reports, r => r.Stage == ModelStage.Verify);
+    }
+
+    [Fact]
+    public async Task A_model_from_before_the_record_is_hashed_once_without_the_network()
+    {
+        await Store().EnsureAsync(_model, null, CancellationToken.None);
+        var marker = Path.Combine(_root, "test-model.verified-copies.txt");
+        Assert.Contains(Path.Combine(Final, "model.onnx"), File.ReadAllText(marker)); // a download is remembered
+        File.Delete(marker); // as an older version left it
+        _server.Requests.Clear();
+        var reports = new ConcurrentQueue<ModelProgress>();
+        await Store().EnsureAsync(_model, new SyncProgress(reports.Enqueue), CancellationToken.None);
+        Assert.Empty(_server.Requests);
+        Assert.Contains(reports, r => r.Stage == ModelStage.Verify); // hashed
+        Assert.True(File.Exists(marker));
+
+        reports.Clear();
+        await Store().EnsureAsync(_model, new SyncProgress(reports.Enqueue), CancellationToken.None);
+        Assert.Empty(reports); // remembered: not hashed again
+        Assert.Empty(_server.Requests);
+    }
+
+    [Fact]
     public void Default_root_honours_the_override()
     {
         var saved = Environment.GetEnvironmentVariable("SE2_VESPER_MODELS");

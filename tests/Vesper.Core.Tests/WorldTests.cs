@@ -96,6 +96,57 @@ public class WorldTests : ModelTestBase
         Assert.Equal(2, Worlds.WorldBackups(again.World).Count); // the edit's backup and the one taken before restoring
     }
 
+    [Fact]
+    public void RestoreChecksTheBackupBeforeReplacingAnything()
+    {
+        // A backup folder (any folder, with --backup) names the file it replaces: it must be a backup of this world, of
+        // one of its save versions, and readable.
+        var world = new World(ModelEnv.MakeWorld(DataDir, autosaves: new Dictionary<int, long> { [1] = ModelEnv.Ticks2026 }));
+        var other = new World(ModelEnv.MakeWorld(DataDir, name: "Other World"));
+        var save = Path.Combine(world.Folder, "savegame.vrb");
+        var otherSave = Path.Combine(other.Folder, "savegame.vrb");
+        var bk = Worlds.BackupSave(world, null, "test");
+        var before = File.ReadAllBytes(save);
+        var otherBefore = File.ReadAllBytes(otherSave);
+        int Backups() => Worlds.WorldBackups(world).Count + Worlds.WorldBackups(other).Count;
+        var count = Backups();
+
+        void Refused(string backup, string why)
+        {
+            var e = Assert.Throws<BlueprintException>(() => Worlds.RestoreWorld(world, backup));
+            Assert.Contains(why, e.Message);
+            Assert.Equal(before, File.ReadAllBytes(save));
+            Assert.Equal(otherBefore, File.ReadAllBytes(otherSave));
+            Assert.Equal(count, Backups()); // not even the safety copy: nothing was started
+        }
+
+        string Forged(Action<JsonDict> change)
+        {
+            var dir = Path.Combine(DataDir, "forged-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            File.Copy(Path.Combine(bk, "savegame.vrb"), Path.Combine(dir, "savegame.vrb"));
+            var m = (JsonDict)PyJson.Loads(File.ReadAllText(Path.Combine(bk, Worlds.Manifest)))!;
+            change(m);
+            File.WriteAllText(Path.Combine(dir, Worlds.Manifest), PyJson.Dumps(m));
+            return dir;
+        }
+
+        var otherBk = Worlds.BackupSave(other, null, "test");
+        count = Backups();
+        Refused(otherBk, "not of 'Test World'");
+        Refused(Forged(m => m["world"] = null), "no named world");
+        foreach (var rel in new[] { @"..\Other World", @".autosaves\..\..\Other World", @".autosaves\..", @"C:\Windows", @".autosaves\1\x", "." })
+            Refused(Forged(m => m["version"] = rel), "is not one of a world's");
+        Assert.True(Worlds.IsVersionRel(null) && Worlds.IsVersionRel(@".autosaves\1") && Worlds.IsVersionRel(".backups/abc"));
+        var broken = Forged(_ => { });
+        File.WriteAllBytes(Path.Combine(broken, "savegame.vrb"), [.. before.Take(before.Length / 2)]);
+        Refused(broken, "cannot be read");
+
+        File.WriteAllBytes(save, [.. Enumerable.Reverse(before)]); // and a real backup still restores
+        Assert.EndsWith("savegame.vrb", (string)Worlds.RestoreWorld(world, bk)["to"]!);
+        Assert.Equal(before, File.ReadAllBytes(save));
+    }
+
     [CatalogFact]
     public void WorldSaveRefusedWhileLoaded()
     {

@@ -100,7 +100,7 @@ public sealed class ClaudeBrain : IBrain
             throw new BrainUnavailableException("Claude Code is not signed in: run `claude` once and log in, or give her an " +
                                                 "OpenAI-compatible endpoint: `vesper companion setup --mode api --key`");
         Directory.CreateDirectory(_dir);
-        TextFiles.Write(_promptFile, Prompts.Persona + Prompts.ClaudeFrame);
+        TextFiles.Write(_promptFile, Prompts.Persona + Prompts.ClaudeFrame + GameText.Rule + "\n");
         var url = await _server.StartAsync();
         var cfg = new JsonObject
         {
@@ -138,36 +138,40 @@ public sealed class ClaudeBrain : IBrain
         return psi;
     }
 
+    /// <summary>How long <c>claude auth status</c> may take (tests shorten it).</summary>
+    internal TimeSpan AuthTimeout { get; set; } = TimeSpan.FromSeconds(20);
+
     /// <summary>True only when Claude Code says plainly that nobody is signed in (and no API key stands in).</summary>
     async Task<bool> SignedOutAsync(CancellationToken ct)
     {
         if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY"))) return false;
         Process? p = null;
+        Task<string>? stdout = null, stderr = null;
+        using var reads = CancellationTokenSource.CreateLinkedTokenSource(ct);
         try
         {
             p = _children.Start(StartInfo([.. _exe.Skip(1), "auth", "status"]));
             p.StandardInput.Close(); // nothing to read: never let it wait on input
-            _ = p.StandardError.ReadToEndAsync(ct); // like DEVNULL: never let it fill up
-            var read = p.StandardOutput.ReadToEndAsync(ct);
-            string outText;
-            try
-            {
-                outText = await read.WaitAsync(TimeSpan.FromSeconds(20), ct);
-            }
-            catch (TimeoutException)
-            {
-                await ChildProcesses.KillTreeAsync(p);
-                return false;
-            }
+            stderr = p.StandardError.ReadToEndAsync(reads.Token); // like DEVNULL: never let it fill up
+            stdout = p.StandardOutput.ReadToEndAsync(reads.Token);
+            var outText = await stdout.WaitOrAbandonAsync(AuthTimeout, reads, ct);
             return JsonNode.Parse(outText).Get("loggedIn") is JsonValue v && v.GetValueKind() == JsonValueKind.False;
         }
         catch (Exception)
         {
-            return false; // an older Claude Code, a slow start: let the session tell
+            return false; // an older Claude Code, a slow start, a cancel: let the session tell
         }
         finally
         {
-            p?.Dispose();
+            if (p is not null)
+            {
+                // Its reads end before it is disposed (or are observed): a read faulting under a disposed stream,
+                // with nobody looking, would end the game.
+                reads.Cancel();
+                await ChildProcesses.KillTreeAsync(p, TimeSpan.FromSeconds(2));
+                await Background.SettleAsync(TimeSpan.FromSeconds(2), stdout, stderr);
+                p.Dispose();
+            }
         }
     }
 
@@ -241,7 +245,7 @@ public sealed class ClaudeBrain : IBrain
             var lines = _recent.Select(r => $"Player: {Py.Head(r.User, 400)}\nVesper: {Py.Head(r.Vesper, 400)}");
             parts.Add("Earlier in this conversation (your session was refreshed, carry on from it):\n" + string.Join("\n", lines));
         }
-        parts.Add($"[live snapshot, local time {DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture)}]\n{snap}");
+        parts.Add($"[live snapshot, local time {DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture)}]\n{GameText.Frame(snap)}");
         parts.Add(text.StartsWith("[job", StringComparison.Ordinal) ? text : $"[player] {text}");
         return string.Join("\n\n", parts);
     }
@@ -270,7 +274,9 @@ public sealed class ClaudeBrain : IBrain
                 await proc.StandardInput.WriteAsync(line + "\n");
                 await proc.StandardInput.FlushAsync(turn.Token);
                 _fresh = false;
-                reply = await ReadTurnAsync(proc, onText, turn.Token).WaitAsync(TurnTimeout, turn.Token);
+                // on a timeout or a cancel the read is cancelled and observed: it ends when the session is stopped
+                // below, and a fault from it nobody saw would end the game
+                reply = await ReadTurnAsync(proc, onText, turn.Token).WaitOrAbandonAsync(TurnTimeout, turn, turn.Token);
             }
             catch (TurnFailedException)
             {
@@ -439,7 +445,17 @@ public sealed class ClaudeBrain : IBrain
     {
         _closed = true;
         _closing.Cancel();
-        if (_refresh is { } r) await r.ContinueWith(_ => { });
+        if (_refresh is { } r)
+        {
+            try
+            {
+                await r;
+            }
+            catch (Exception)
+            {
+                // the renewal gives up when she closes
+            }
+        }
         await StopSessionAsync();
         await _server.CloseAsync();
         foreach (var f in new[] { _promptFile, _mcpFile })

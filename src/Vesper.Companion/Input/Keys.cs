@@ -97,23 +97,31 @@ public sealed class KeyWatcher : IDisposable
 
     void Run()
     {
-        while (!_stop)
+        // A raw thread: anything thrown here would end the process (the game), so nothing is let out.
+        try
         {
-            foreach (var (name, combos) in _bindings)
+            while (!_stop)
             {
-                var down = combos.Any(Held);
-                if (down == _state[name]) continue;
-                _state[name] = down;
-                try
+                foreach (var (name, combos) in _bindings)
                 {
-                    _onChange(name, down);
+                    var down = combos.Any(Held);
+                    if (down == _state[name]) continue;
+                    _state[name] = down;
+                    try
+                    {
+                        _onChange(name, down);
+                    }
+                    catch (Exception)
+                    {
+                        // a failing listener must not stop the keys (or, in the game, the game)
+                    }
                 }
-                catch (Exception)
-                {
-                    // a failing listener must not stop the keys (or, in the game, the game)
-                }
+                Thread.Sleep(_poll);
             }
-            Thread.Sleep(_poll);
+        }
+        catch (Exception)
+        {
+            // the keys stop; she still works by typing and the settings page
         }
     }
 

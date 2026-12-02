@@ -279,6 +279,9 @@ public static class Plugin
         if (timeout is { } t && !p.WaitForExit(t))
         {
             p.Kill(entireProcessTree: true);
+            // the reads end with it (or are observed): disposed under a pending read, they would fault unseen
+            p.WaitForExit(5000);
+            Background.SettleAsync(TimeSpan.FromSeconds(2), so, se).Wait();
             throw new PluginException($"{exe} did not finish within {t.TotalSeconds:0} s");
         }
         p.WaitForExit();

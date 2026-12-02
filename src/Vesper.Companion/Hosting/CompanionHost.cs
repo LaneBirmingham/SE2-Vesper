@@ -104,6 +104,7 @@ public sealed class CompanionHost : IAsyncDisposable
     volatile string _state = Stopped;
     volatile string _why = "";
     volatile bool _keyChanged;
+    volatile string? _envKeyBase;
     (double At, string? Path, bool? SignedIn, Task? Checking) _claude = (-1, null, null, null);
     (double At, JsonObject Status) _link = (-1, []);
     int _disposed;
@@ -133,6 +134,11 @@ public sealed class CompanionHost : IAsyncDisposable
     internal CompanionHostOptions Options => _o;
     internal ICredentialStore Credentials => _o.Credentials ?? WindowsCredentialStore.Default;
 
+    /// <summary>The endpoint a key in the environment (VESPER_API_KEY) is for: the api_base in her settings when this
+    /// host first read them. It stays that one for the session, so neither a restart with another api_base nor the
+    /// page's endpoint test sends it to a different host (<see cref="Config.ApiKey"/>).</summary>
+    internal string EnvKeyBase => _envKeyBase ??= LoadConfig().ApiBase;
+
     // ------------------------------------------------------------------ lifecycle
 
     /// <summary>Starts her and her settings page, unless another companion runs (then nothing here starts and
@@ -150,6 +156,7 @@ public sealed class CompanionHost : IAsyncDisposable
                 return;
             }
             var cfg = LoadConfig();
+            _envKeyBase ??= cfg.ApiBase;
             Feed.Preload(Paths.LogFile);
             if (_o.ServePage) StartPage(cfg);
             StartHer(cfg);
@@ -236,7 +243,7 @@ public sealed class CompanionHost : IAsyncDisposable
             Config = cfg, Link = _o.Link, Voice = _o.Voice, UseVoice = _o.UseVoice, UseMicrophone = _o.UseMicrophone,
             UseKeys = _o.UseKeys, DataDir = Paths.DataDir, Jobs = jobs, Credentials = Credentials,
             ClaimInstance = true, KeepRunningWithoutBrain = true, OpenSettings = OpenPage, Log = OnLine,
-            Brain = _o.Brain?.Invoke(cfg),
+            Brain = _o.Brain?.Invoke(cfg), EnvKeyBase = EnvKeyBase,
         });
         _state = Starting;
         try
@@ -247,7 +254,7 @@ public sealed class CompanionHost : IAsyncDisposable
         {
             her.Dispose();
             SetOff($"{e.Message}: she stays off here");
-            _ = StopPageAsync();
+            StopPageAsync().Forget(x => Log($"stopping the settings page: {x.Message}"));
             return;
         }
         _startedWith = cfg.Clone();
@@ -255,7 +262,7 @@ public sealed class CompanionHost : IAsyncDisposable
         _why = "";
         _state = Running;
         Log($"Vesper is up (her files: {Paths.DataDir}){(jobs.Unavailable is { } why ? $"; background jobs are unavailable: {why}" : "")}");
-        _ = WatchAsync(her);
+        WatchAsync(her).Forget(x => Log($"watching Vesper: {x.Message}"));
     }
 
     async Task WatchAsync(Companion her)
@@ -303,8 +310,9 @@ public sealed class CompanionHost : IAsyncDisposable
     {
         _state = Stopped;
         _why = why;
+        // Never the page's URL: its token is the page's only lock, and logs get shared.
         Log($"the companion is off this session: {why}"
-            + (_page is { } p ? $" (the settings page can fix her settings and restart her: {p.Url})" : ""));
+            + (_page is not null ? " (the settings page can fix her settings and restart her: /settings, or Vesper.url in the plugin's folder)" : ""));
     }
 
     Config LoadConfig()
@@ -349,7 +357,8 @@ public sealed class CompanionHost : IAsyncDisposable
             var port = _o.PagePort ?? (cfg.PagePort is > 0 and <= 65535 ? cfg.PagePort : Config.DefaultPagePort);
             _page = SettingsServer.Start(this, port);
             SettingsPageInfo.Write(Paths, _page.Url, _o.ShortcutDir);
-            Log($"settings page: {_page.Url} ({_page.Transport})");
+            // The port only: the URL's token is the page's only lock, and logs get shared.
+            Log($"settings page on 127.0.0.1:{_page.Port} ({_page.Transport}); open it with /settings or Vesper.url");
         }
         catch (Exception e)
         {
@@ -362,9 +371,9 @@ public sealed class CompanionHost : IAsyncDisposable
         var page = _page;
         _page = null;
         if (page is null) return;
-        SettingsPageInfo.Remove(Paths, page.Url, _o.ShortcutDir);
         try
         {
+            SettingsPageInfo.Remove(Paths, page.Url, _o.ShortcutDir);
             await page.DisposeAsync().ConfigureAwait(false);
         }
         catch (Exception e)
@@ -409,7 +418,7 @@ public sealed class CompanionHost : IAsyncDisposable
         {
             var stale = Py.Now() - _claude.At > 60;
             if ((refresh || stale) && _claude.Checking is null)
-                _claude.Checking = CheckClaudeAsync(agent);
+                _claude.Checking = CheckClaudeAsync(agent).Observe();
             checking = _claude.Checking;
         }
         if (refresh && checking is not null)
@@ -464,17 +473,24 @@ public sealed class CompanionHost : IAsyncDisposable
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(TimeSpan.FromSeconds(15));
         var stdout = p.StandardOutput.ReadToEndAsync(cts.Token);
-        _ = p.StandardError.ReadToEndAsync(cts.Token);
+        var stderr = p.StandardError.ReadToEndAsync(cts.Token); // like DEVNULL: never let it fill up
         try
         {
             await p.WaitForExitAsync(cts.Token).ConfigureAwait(false);
             var text = await stdout.ConfigureAwait(false);
             return JsonNode.Parse(text) is JsonObject o && o["loggedIn"] is JsonValue v && v.TryGetValue<bool>(out var b) ? b : null;
         }
-        catch (Exception e) when (e is OperationCanceledException or JsonException)
+        catch (Exception e) when (e is OperationCanceledException or JsonException or IOException)
         {
-            await ChildProcesses.KillTreeAsync(p, TimeSpan.FromSeconds(2)).ConfigureAwait(false);
             return null;
+        }
+        finally
+        {
+            // both reads end (or are observed) before the process is disposed: a read faulting under a disposed
+            // stream, with nobody looking, would end the game
+            cts.Cancel();
+            await ChildProcesses.KillTreeAsync(p, TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+            await Background.SettleAsync(TimeSpan.FromSeconds(2), stdout, stderr).ConfigureAwait(false);
         }
     }
 

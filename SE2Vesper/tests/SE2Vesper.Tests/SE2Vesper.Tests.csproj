@@ -26,4 +26,8 @@
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Fails a test when a faulted task went unobserved (fatal in the game): tests/Shared. -->
+    <Compile Include="..\..\..\tests\Shared\NoUnobservedTasks.cs" Link="NoUnobservedTasks.cs" />
+  </ItemGroup>
 </Project>

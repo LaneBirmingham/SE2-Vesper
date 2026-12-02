@@ -852,7 +852,14 @@ public sealed class LinkHost : IDisposable
             }
             catch (Exception e)
             {
-                _log($"status file: {e.Message}");
+                try
+                {
+                    _log($"status file: {e.Message}");
+                }
+                catch (Exception)
+                {
+                    // a throw here would fault a task nobody awaits: fatal in the game
+                }
             }
         });
     }

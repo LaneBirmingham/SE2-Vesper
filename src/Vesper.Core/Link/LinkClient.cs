@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
+using System.Security.Principal;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 using Vesper.Core.Json;
@@ -32,7 +34,12 @@ public interface ILinkTransport : IDisposable
     string Request(string line, TimeSpan? timeout);
 }
 
-/// <summary>A connection to the plugin's named pipe (Windows).</summary>
+/// <summary>
+/// A connection to the plugin's named pipe (Windows). Pipe names are shared by every account on the PC, so a server
+/// that is not the plugin could be first to take the name: the client lets it only identify the caller, never act as
+/// them (<c>SECURITY_IDENTIFICATION</c>), and talks to it only when the pipe belongs to this user (the plugin makes
+/// its pipe for the current user only), else it refuses.
+/// </summary>
 public sealed class PipeTransport : ILinkTransport
 {
     public const string PipeName = "se2-vesper-link";
@@ -56,7 +63,8 @@ public sealed class PipeTransport : ILinkTransport
         SafeFileHandle h;
         while (true)
         {
-            h = CreateFileW(path, GenericRead | GenericWrite, 0, IntPtr.Zero, OpenExisting, FileFlagOverlapped, IntPtr.Zero);
+            h = CreateFileW(path, GenericRead | GenericWrite, 0, IntPtr.Zero, OpenExisting,
+                FileFlagOverlapped | SecuritySqosPresent | SecurityIdentification, IntPtr.Zero);
             if (!h.IsInvalid) break;
             int err = Marshal.GetLastPInvokeError();
             h.Dispose();
@@ -73,6 +81,32 @@ public sealed class PipeTransport : ILinkTransport
         }
         _pipe = new NamedPipeClientStream(PipeDirection.InOut, isAsync: true, isConnected: true, new SafePipeHandle(h.DangerousGetHandle(), true));
         h.SetHandleAsInvalid(); // the pipe stream owns it now
+        SecurityIdentifier? owner = null;
+        try
+        {
+            owner = _pipe.GetAccessControl().GetOwner(typeof(SecurityIdentifier)) as SecurityIdentifier;
+        }
+        catch (SystemException)
+        {
+            // unreadable: not one of ours
+        }
+        if (!TrustedOwner(owner))
+        {
+            _pipe.Dispose();
+            throw new LinkNotConnectedException($"the pipe {path} belongs to another account ({owner?.Value ?? "unknown"}), " +
+                                                "not to the game's Vesper Link: not talking to it");
+        }
+    }
+
+    /// <summary>A pipe owner the client talks to: this user (the plugin's pipe is made for the current user only; its
+    /// owner is the user, or the Administrators group when the game runs elevated). Another account's pipe could be
+    /// someone squatting the name to read what the CLI sends.</summary>
+    [SupportedOSPlatform("windows")]
+    internal static bool TrustedOwner(SecurityIdentifier? owner)
+    {
+        if (owner is null) return false;
+        using var me = WindowsIdentity.GetCurrent();
+        return owner == me.User || owner == me.Owner || owner.IsWellKnown(WellKnownSidType.BuiltinAdministratorsSid);
     }
 
     // The text of the OSError Python's open() raises for this error code (the C runtime's errno and message).
@@ -133,6 +167,8 @@ public sealed class PipeTransport : ILinkTransport
     }
 
     const uint GenericRead = 0x80000000, GenericWrite = 0x40000000, OpenExisting = 3, FileFlagOverlapped = 0x40000000;
+    // The server may learn who the client is, never act as the client (the default would let it impersonate).
+    const uint SecuritySqosPresent = 0x00100000, SecurityIdentification = 0x00010000;
     const int ErrorFileNotFound = 2, ErrorPathNotFound = 3;
 
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
