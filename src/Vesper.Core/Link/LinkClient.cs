@@ -7,7 +7,7 @@ using Vesper.Core.Json;
 
 namespace Vesper.Core.Link;
 
-// Client for the Vesper Link plugin's named pipe (Python: link/client.py).
+// Client for the Vesper Link plugin's named pipe.
 //
 // The plugin (SE2Vesper/ in this repo, loaded by the game) serves line-delimited JSON on \\.\pipe\se2-vesper-link,
 // readable only by the current Windows user:
@@ -18,10 +18,10 @@ namespace Vesper.Core.Link;
 // Requests that touch the game run on the game's simulation thread at the next tick; the plugin answers within about
 // 5 s or says why not (no world loaded, game paused...).
 
-/// <summary>The plugin answered with an error, or could not be reached (Python: <c>LinkError</c>).</summary>
+/// <summary>The plugin answered with an error, or could not be reached (<c>--json</c> errors name it <c>LinkError</c>).</summary>
 public class LinkException(string message) : Exception(message);
 
-/// <summary>The plugin could not be reached (Python: <c>NotConnected</c>).</summary>
+/// <summary>The plugin could not be reached (<c>--json</c> errors name it <c>NotConnected</c>).</summary>
 public sealed class LinkNotConnectedException(string message) : LinkException(message);
 
 /// <summary>One request line out, one reply line back.</summary>
@@ -63,8 +63,7 @@ public sealed class PipeTransport : ILinkTransport
             if (err is ErrorFileNotFound or ErrorPathNotFound)
                 throw new LinkNotConnectedException("Vesper Link is not running: start the game with the plugin enabled " +
                                                     "(`vesper link status` explains what is missing)");
-            // Every server instance is serving someone (ERROR_PIPE_BUSY), or a refusal: retried until the deadline,
-            // like the Python client.
+            // Every server instance is serving someone (ERROR_PIPE_BUSY), or a refusal: retried until the deadline.
             if (DateTime.UtcNow < deadline)
             {
                 Thread.Sleep(50);
@@ -143,8 +142,8 @@ public sealed class PipeTransport : ILinkTransport
 
 /// <summary>
 /// Calls methods on the plugin: <c>client.Call("grids.list", ("radius", 5000))</c>. Values in and out are what
-/// <see cref="PyJson"/> handles (<see cref="JsonDict"/>, lists, strings, numbers...), so replies print exactly as the
-/// Python version prints them. One connection, opened at the first call; not thread-safe (open one per caller).
+/// <see cref="PyJson"/> handles (<see cref="JsonDict"/>, lists, strings, numbers...), so replies print in the format
+/// agents and the skill know. One connection, opened at the first call; not thread-safe (open one per caller).
 /// </summary>
 public sealed class LinkClient(ILinkTransport? transport = null) : IDisposable
 {
@@ -156,7 +155,7 @@ public sealed class LinkClient(ILinkTransport? transport = null) : IDisposable
 
     ILinkTransport T() => _transport ??= Connect();
 
-    /// <summary>Calls <paramref name="method"/>; parameters whose value is null are left out (Python's None).
+    /// <summary>Calls <paramref name="method"/>; parameters whose value is null are left out.
     /// Returns the reply's <c>result</c>; throws <see cref="LinkException"/> with the plugin's error.</summary>
     public object? Call(string method, IEnumerable<KeyValuePair<string, object?>>? parameters = null, TimeSpan? timeout = null)
     {

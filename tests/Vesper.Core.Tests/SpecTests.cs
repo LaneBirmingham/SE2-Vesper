@@ -3,7 +3,7 @@ using Vesper.Core.Model;
 
 namespace Vesper.Core.Tests;
 
-/// <summary>Setup specs and the suggester (Python: the library parts of tests/test_spec_cli.py).</summary>
+/// <summary>Setup specs and the suggester.</summary>
 [Collection("Model")]
 public class SpecTests : ModelTestBase
 {

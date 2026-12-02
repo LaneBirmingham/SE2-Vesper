@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 namespace Vesper.Core.Game;
 
 /// <summary>
-/// What one running game process is doing, as far as its log tells (Python: <c>running.GameSession</c>).
+/// What one running game process is doing, as far as its log tells.
 /// </summary>
 /// <param name="State">"starting" | "menu" | "world" | "leaving" | "exiting" | "unknown".</param>
 /// <param name="Worlds">Folder and display names of the loaded world (lower case).</param>
@@ -28,11 +28,11 @@ public sealed record GameSession(int? Pid, string? Log, string State, IReadOnlyS
     }
 }
 
-/// <summary>Is it safe to write a world (Python: <c>running.GameCheck</c>).</summary>
+/// <summary>Is it safe to write a world.</summary>
 public sealed record GameCheck(bool Ok, string Message, IReadOnlyList<GameSession> Sessions);
 
 /// <summary>
-/// Is Space Engineers 2 running, and which world does it have loaded? (Python: <c>game/running.py</c>.)
+/// Is Space Engineers 2 running, and which world does it have loaded?
 ///
 /// World saves may only be edited while the game does not have that world loaded: a loaded world is saved again by
 /// the game (autosave, quick save, save on exit) and that save would overwrite the edit. The game being open at the

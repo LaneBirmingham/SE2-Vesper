@@ -27,7 +27,8 @@ internal static class JsonNodeExt
         n is JsonValue v && v.GetValueKind() == JsonValueKind.Number && PyJson.Scalar(v) is double;
 }
 
-/// <summary>The name Python gave the same failure, for "{type}: {message}" lines (her tool errors, the log).</summary>
+/// <summary>A failure's Python-style name (as earlier versions printed it), for "{type}: {message}" lines (her tool
+/// errors, the log).</summary>
 public static class ErrorNames
 {
     public static string Of(Exception e) => e switch

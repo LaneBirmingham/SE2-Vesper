@@ -9,7 +9,7 @@ using Vesper.Core.Vrb;
 
 namespace Vesper.Cli;
 
-/// <summary>A command's handler (Python: the <c>fn</c> each subparser sets).</summary>
+/// <summary>A command's handler (the <c>fn</c> each subparser sets).</summary>
 public delegate void CommandFn(ArgValues a, Cli cli);
 
 /// <summary>The parsed command line (Python's <c>argparse.Namespace</c>).</summary>
@@ -26,7 +26,7 @@ public sealed class ArgValues(Dictionary<string, object?> ns)
 
 /// <summary>
 /// <c>vesper</c>: command line companion for Space Engineers 2 blueprints and ships in world saves, and (through the
-/// Vesper Link game plugin) the live game: ship state and autonomous drone missions (Python: <c>cli.py</c>).
+/// Vesper Link game plugin) the live game: ship state and autonomous drone missions.
 ///
 /// Read commands print compact text (or JSON with <c>--json</c>, accepted anywhere on the line). Errors print
 /// <c>error: message</c> on stderr and exit 1 (with --json: <c>{"error", "type"}</c> on stdout); a bad command line
@@ -59,7 +59,7 @@ public sealed class Cli
     /// <summary>The voice (Vesper.Voice) for <c>vesper companion</c>; tests stand in.</summary>
     public Func<Action<string>, Vesper.Companion.Speech.IVoiceFactory?> NewVoice { get; init; } = VoiceHookup.Create;
 
-    /// <summary>Opens a URL in the default browser (Python: <c>webbrowser.open</c>); tests stand in.</summary>
+    /// <summary>Opens a URL in the default browser; tests stand in.</summary>
     public Action<string> OpenUrl { get; init; } = url =>
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
 
@@ -69,7 +69,7 @@ public sealed class Cli
     /// <summary><c>print(text, file=sys.stderr)</c>.</summary>
     public void Log(string text) => Err.Write(text + "\n");
 
-    /// <summary>Python's <c>Out.emit</c>: the data as JSON (indent 1, non-ASCII kept) with --json, else the text.</summary>
+    /// <summary>The data as JSON (indent 1, non-ASCII kept) with --json, else the text.</summary>
     public void Emit(object? data, string? text)
     {
         if (Json) Print(PyJson.Dumps(data, indent: 1, ensureAscii: false, @default: o => o.ToString()));
@@ -81,7 +81,7 @@ public sealed class Cli
         using var s = Console.OpenStandardInput();
         using var ms = new MemoryStream();
         s.CopyTo(ms);
-        // Python decodes stdin with the ANSI code page; UTF-8 like every file vesper reads is what agents send
+        // UTF-8 like every file vesper reads (not the ANSI code page): that is what agents send
         return new UTF8Encoding(false, true).GetString(ms.ToArray()).Replace("\r\n", "\n").Replace('\r', '\n');
     }
 
@@ -93,7 +93,7 @@ public sealed class Cli
 
     public static string Epilog => HelpTexts.Epilog;
 
-    /// <summary>The whole command line, in the Python order (help and "invalid choice" list them in this order).</summary>
+    /// <summary>The whole command line, in its fixed order (help and "invalid choice" list them in this order).</summary>
     public static ArgParser BuildParser()
     {
         var p = new ArgParser("vesper", "Space Engineers 2 ship companion (blueprints and world saves)", Epilog, raw: true)
@@ -120,7 +120,7 @@ public sealed class Cli
         return p;
     }
 
-    /// <summary><c>cmd(...)</c> of cli.py: a subcommand whose description is its help, with the selector epilog.</summary>
+    /// <summary>A subcommand whose description is its help, with the selector epilog.</summary>
     internal static ArgParser Command(SubParsers sub, string name, CommandFn fn, string help, bool target = true)
     {
         var sp = sub.Add(name, help, help, Epilog, raw: true);
@@ -129,11 +129,11 @@ public sealed class Cli
         return sp;
     }
 
-    /// <summary>link/commands.py's <c>group()</c>: a command with actions under it.</summary>
+    /// <summary>A command with actions under it (<c>vesper link status</c>, <c>vesper mission start</c>...).</summary>
     internal static SubParsers Group(SubParsers sub, string name, string help) =>
         sub.Add(name, help, help).AddSubparsers($"{name}_cmd", "ACTION");
 
-    /// <summary>link/commands.py's <c>action()</c>.</summary>
+    /// <summary>One action of a <see cref="Group"/> command.</summary>
     internal static ArgParser Action(SubParsers group, string name, CommandFn fn, string help)
     {
         var sp = group.Add(name, help, help, raw: true);
@@ -143,7 +143,8 @@ public sealed class Cli
 
     // ------------------------------------------------------------------ running
 
-    /// <summary>Runs one command line; returns the exit code. Unexpected exceptions propagate (Python's traceback).</summary>
+    /// <summary>Runs one command line; returns the exit code. Unexpected exceptions propagate (<see cref="Main"/>
+    /// prints them as a traceback).</summary>
     public int Run(IReadOnlyList<string> argv)
     {
         Json = argv.Contains("--json"); // accepted anywhere on the command line
@@ -198,12 +199,12 @@ public sealed class Cli
         (typeof(DecoderFallbackException), "UnicodeDecodeError"),
     ];
 
-    /// <summary>Makes errors of <typeparamref name="T"/> print as <c>error: message</c> with Python's class name
-    /// <paramref name="pythonName"/>. Later registrations win.</summary>
+    /// <summary>Makes errors of <typeparamref name="T"/> print as <c>error: message</c>, with the Python-style type
+    /// name <paramref name="pythonName"/> in <c>--json</c> errors. Later registrations win.</summary>
     public static void RegisterError<T>(string pythonName) where T : Exception =>
         KnownErrors.Insert(0, (typeof(T), pythonName));
 
-    /// <summary>The Python class name of an error main() catches (BlueprintError, ArchiveError, CodecError, KeyError,
+    /// <summary>The Python-style type name of an error Run reports (BlueprintError, ArchiveError, CodecError, KeyError,
     /// ValueError, FileNotFoundError, LinkError, PluginError, NotFound), or null for anything else.</summary>
     internal static string? ErrorName(Exception e)
     {
@@ -229,7 +230,7 @@ public sealed class Cli
         }
         catch (Exception e)
         {
-            // Python prints a traceback for anything main() does not expect, and exits 1
+            // anything Run does not expect: a traceback and exit code 1
             cli.Err.Write($"Traceback (most recent call last):\n{e.ToString().ReplaceLineEndings("\n")}\n");
             return 1;
         }

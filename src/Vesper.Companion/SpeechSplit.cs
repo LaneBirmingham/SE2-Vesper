@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Vesper.Companion;
 
-/// <summary>Cutting her streamed reply into pieces for the voice (Python: <c>app.split_speech</c>).</summary>
+/// <summary>Cutting her streamed reply into pieces for the voice.</summary>
 public static class SpeechSplit
 {
     static readonly Regex SentenceEnd = new(@"(?<=[.!?])\s+");

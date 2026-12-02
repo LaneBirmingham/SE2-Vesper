@@ -8,7 +8,7 @@ using Vesper.Companion.Processes;
 namespace Vesper.Companion.Brains;
 
 /// <summary>
-/// Vesper through Claude Code: the player's Claude login, no extra key (Python: <c>claude_brain.ClaudeBrain</c>).
+/// Vesper through Claude Code: the player's Claude login, no extra key.
 /// One Claude Code session stays open for the conversation (<c>claude -p</c> with stream-json in and out), so a turn
 /// costs no start-up: the player's words go in as a line, her reply streams back token by token. It runs with no
 /// built-in tools, none of the player's settings, hooks or CLAUDE.md files, and one MCP server: her own tools,

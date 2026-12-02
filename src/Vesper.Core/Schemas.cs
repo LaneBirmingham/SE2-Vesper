@@ -4,7 +4,7 @@ using Vesper.Core.Vrb;
 namespace Vesper.Core;
 
 /// <summary>
-/// Schema library: type layouts harvested from real game archives (Python: se2_vesper/schemas.py).
+/// Schema library: type layouts harvested from real game archives.
 ///
 /// A VR3B archive only contains schemas for the types it actually serialized. When an edit introduces a type that
 /// the blueprint never used (say, its first group toolbar tile), the schema is imported from this library, which
@@ -58,8 +58,8 @@ public sealed class SchemaLibrary(IReadOnlyList<(string Source, TypeModel Model)
     private static readonly object CacheLock = new();
     private static (string Key, SchemaLibrary Library)? _cache;
 
-    /// <summary>The shipped table, then the newest archives under <paramref name="localRoots"/> (Python:
-    /// <c>default_library</c>, which passes the saves and the blueprints folder). Cached for the last set of roots.</summary>
+    /// <summary>The shipped table, then the newest archives under <paramref name="localRoots"/> (the CLI passes the
+    /// saves and the blueprints folder). Cached for the last set of roots.</summary>
     public static SchemaLibrary Default(IEnumerable<string>? localRoots = null)
     {
         var roots = localRoots?.ToList() ?? [];
@@ -81,7 +81,7 @@ public sealed class SchemaLibrary(IReadOnlyList<(string Source, TypeModel Model)
         lock (CacheLock) _cache = null;
     }
 
-    /// <summary>"2.4.0.77" as a comparable key; anything unreadable sorts first (Python: <c>_version_key</c>).</summary>
+    /// <summary>"2.4.0.77" as a comparable key; anything unreadable sorts first.</summary>
     public static int[] VersionKey(string? v)
     {
         try
@@ -173,7 +173,7 @@ public sealed class SchemaLibrary(IReadOnlyList<(string Source, TypeModel Model)
     }
 
     /// <summary>Merges relevant schemas from <paramref name="sources"/> (newest game version first) into one type table
-    /// in <paramref name="outDir"/>, with a json summary (Python: <c>build_library</c>).</summary>
+    /// in <paramref name="outDir"/>, with a json summary.</summary>
     public static JsonDict BuildLibrary(IEnumerable<string> sources, string outDir, IReadOnlyList<string>? relevant = null)
     {
         relevant ??= Relevant;

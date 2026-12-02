@@ -9,8 +9,7 @@ using static Vesper.Cli.Tests.CliRunner;
 
 namespace Vesper.Cli.Tests;
 
-/// <summary>Vesper Link client, plugin install/enable and the live/mission commands, without the game
-/// (Python: tests/test_link.py).</summary>
+/// <summary>Vesper Link client, plugin install/enable and the live/mission commands, without the game.</summary>
 [Collection("env")]
 public class LinkTests
 {
@@ -254,6 +253,23 @@ public class LinkTests
         Assert.Contains("not built", r.Out);
         Assert.Contains("vesper link install", r.Out);
         Assert.Contains("runtime files and logs:", r.Out);
+    }
+
+    [Fact]
+    public void LinkStatusFromTheReleaseZipNamesItsFolder()
+    {
+        using var game = new Game();
+        using var zip = new TempDir();
+        foreach (var f in Plugin.PluginFiles) File.WriteAllBytes(zip[f], "MZ"u8.ToArray());
+        File.WriteAllText(zip["launch.cmd"], "");
+        using var env = new EnvScope().Set("SE2_VESPER_PLUGIN", null).Set("SE2_VESPER_PIPE", "se2-vesper-test-nobody-listens");
+        // vesper.exe's folder as .NET gives it, with a trailing separator
+        using var at = Install.UseBase(zip.Path + Path.DirectorySeparatorChar);
+        var r = Run(["--json", "link", "status"]);
+        Assert.Equal(0, r.Code);
+        var status = (JsonDict)PyJson.Loads(r.Out)!;
+        Assert.Equal(true, status["installed"]);
+        Assert.Equal(zip.Path, status["install_dir"]);
     }
 
     [Fact]

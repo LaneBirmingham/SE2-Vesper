@@ -15,7 +15,7 @@ public sealed class JsonDict : OrderedDictionary<string, object?>
     public JsonDict(int capacity) : base(capacity, StringComparer.Ordinal) { }
 }
 
-/// <summary>Malformed JSON text (Python: <c>json.JSONDecodeError</c>); the message is Python's, with line, column and
+/// <summary>Malformed JSON text; the message is Python's, with line, column and
 /// char offset.</summary>
 public sealed class PyJsonDecodeException(string message, int position) : FormatException(message)
 {
@@ -23,8 +23,9 @@ public sealed class PyJsonDecodeException(string message, int position) : Format
 }
 
 /// <summary>
-/// Python's <c>json.dumps</c> / <c>json.loads</c> and <c>repr(float)</c>, character for character, for every output the
-/// Python Vesper prints or writes (dumps, specs, <c>--json</c>). Values on the way out may be what <see cref="Loads"/>
+/// Python's <c>json.dumps</c> / <c>json.loads</c> and <c>repr(float)</c>, character for character, for every output
+/// Vesper prints or writes (dumps, specs, <c>--json</c>, her settings): the format agents, the skill and files written by
+/// earlier versions rely on. Values on the way out may be what <see cref="Loads"/>
 /// gives (<see cref="JsonDict"/>, <see cref="List{T}"/>, string, long/ulong/BigInteger, double, bool, null) or any
 /// CLR dictionary, list, number, char or System.Text.Json node.
 /// </summary>

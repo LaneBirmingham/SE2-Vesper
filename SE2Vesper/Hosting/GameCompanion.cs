@@ -18,9 +18,9 @@ namespace SE2Vesper.Hosting;
 /// waits a bounded time, then leaves the rest to the game's exit (her child processes are in a job object that
 /// ends them with the game).</item>
 /// <item>Any failure is logged ("the companion is off this session: why") and leaves Vesper Link working.</item>
-/// <item>She stays off when another companion runs (<c>companion.pid</c> in her data dir is alive: the Python one, or
-/// <c>vesper companion run</c>), when the <c>no-companion</c> switch is in the runtime folder, or when
-/// <c>in_game</c> is false in <c>companion.json</c>.</item>
+/// <item>She stays off when another companion runs (<c>companion.pid</c> in her data dir is alive:
+/// <c>vesper companion run</c> or an older version's), when the <c>no-companion</c> switch is in the runtime folder,
+/// or when <c>in_game</c> is false in <c>companion.json</c>.</item>
 /// </list>
 /// No game types here (the plugin's boundary): the game side hands in the link and the folders.
 /// </summary>

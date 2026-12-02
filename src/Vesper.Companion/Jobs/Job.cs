@@ -5,9 +5,9 @@ using System.Text.RegularExpressions;
 namespace Vesper.Companion.Jobs;
 
 /// <summary>
-/// One background job: real work handed to a coding agent (Claude Code, headless) that drives the vesper CLI
-/// (Python: <c>jobs.Job</c>). A short label for the HUD ("Orbit the base rock"), a live one-line activity from the
-/// agent's stream ("vesper mission check"), and a final report that goes back to Vesper to relay in her own words.
+/// One background job: real work handed to a coding agent (Claude Code, headless) that drives the vesper CLI. A
+/// short label for the HUD ("Orbit the base rock"), a live one-line activity from the agent's stream ("vesper
+/// mission check"), and a final report that goes back to Vesper to relay in her own words.
 /// </summary>
 public sealed class Job(int id, string label, string task, string ship = "", string situation = "")
 {
@@ -44,10 +44,13 @@ public static class JobEvents
 {
     static readonly Regex Separators = new(@"&&|\|\||;|\|");
 
+    // vesper.exe or vesper.cmd called by path ("C:/x/vesper.exe" mission ...) reads as plain vesper
+    static readonly Regex VesperFile = new(@"vesper\.(?:exe|cmd)[""']?(?= )", RegexOptions.IgnoreCase);
+
     /// <summary>A shell command as a HUD line: the vesper part of it ("vesper mission check"), else its start.</summary>
     public static string ShortCommand(string cmd)
     {
-        var all = Separators.Split(Py.Squash(cmd)).Select(s => s.Trim()).Where(s => s.Length > 0).ToList();
+        var all = Separators.Split(VesperFile.Replace(Py.Squash(cmd), "vesper")).Select(s => s.Trim()).Where(s => s.Length > 0).ToList();
         var segments = all.Where(s => !s.StartsWith("cd ", StringComparison.Ordinal)).ToList();
         if (segments.Count == 0) segments = all.Count > 0 ? all : [""];
         var seg = segments.FirstOrDefault(s => s.Contains("vesper ")) ?? segments[0];
@@ -98,12 +101,12 @@ public static class JobEvents
     }
 }
 
-/// <summary>What a job brief carries besides the job: the mission reference and the ship facts Python took from
-/// <c>link/commands.py</c> (shared with the CLI's <c>vesper mission help</c> and <c>vesper live grid</c>).</summary>
+/// <summary>What a job brief carries besides the job: the mission reference and the ship facts, shared with the
+/// CLI's <c>vesper mission help</c> and <c>vesper live grid</c>.</summary>
 public static class ShipFacts
 {
     /// <summary>How long and how far a straight forward burn takes to reach the game's top speed (no gravity, no
-    /// drag), or null without mass or forward thrust (Python: <c>top_speed_run</c>).</summary>
+    /// drag), or null without mass or forward thrust.</summary>
     public static string? TopSpeedRun(JsonNode? ship, double top = 300)
     {
         var mass = Py.Truthy(ship.Get("mass")) ? ship.GetNum("mass") : 0;

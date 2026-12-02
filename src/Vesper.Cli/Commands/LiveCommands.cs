@@ -4,7 +4,7 @@ using static Vesper.Cli.Commands.LinkText;
 
 namespace Vesper.Cli.Commands;
 
-/// <summary><c>vesper live</c>: read the running game through Vesper Link (Python: link/commands.py).</summary>
+/// <summary><c>vesper live</c>: read the running game through Vesper Link.</summary>
 internal static class LiveCommands
 {
     public static void Register(SubParsers sub)
@@ -153,11 +153,10 @@ internal static class LiveCommands
     {
         var raw = a.Str("params");
         var p = Py.Truthy(raw) ? PyJson.Loads(raw!) : new JsonDict();
-        // Python crashed with a TypeError traceback on a list or number here; a plain error says what is wrong
+        // a list or a number is not params: a plain error says what is wrong
         if (p is not JsonDict) throw new PyValueError("params must be a JSON object, e.g. '{\"radius\": 500}'");
         using var c = cli.NewLink();
-        // Every param goes to the plugin, "timeout" too (Python's call() took that one as its own keyword and dropped
-        // it, so events.wait never saw it).
+        // Every param goes to the plugin, "timeout" too (events.wait reads it).
         var r = c.Call(a.Str("method")!, Py.Pairs(p));
         cli.Print(PyJson.Dumps(r, indent: 1));
     }

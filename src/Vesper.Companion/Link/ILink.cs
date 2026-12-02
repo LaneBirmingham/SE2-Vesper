@@ -17,8 +17,8 @@ public interface ILink
         CancellationToken ct = default);
 }
 
-/// <summary>The plugin answered with an error, or could not be reached (Python: <c>LinkError</c>).</summary>
+/// <summary>The plugin answered with an error, or could not be reached (<c>--json</c> errors name it <c>LinkError</c>).</summary>
 public class LinkException(string message) : Exception(message);
 
-/// <summary>The plugin could not be reached (Python: <c>NotConnected</c>).</summary>
+/// <summary>The plugin could not be reached (<c>--json</c> errors name it <c>NotConnected</c>).</summary>
 public sealed class LinkNotConnectedException(string message) : LinkException(message);

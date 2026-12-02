@@ -4,9 +4,9 @@ using Vesper.Core.Json;
 
 namespace Vesper.Core;
 
-// The formatting and text helpers the CLI and the companion print with, so their output reads as the Python
+// The formatting and text helpers the CLI and the companion print with, so their output keeps the Python-compatible
 // version's: f"{x:.1f}", round(), time.time(), len() and slicing by code points, " ".join(s.split()), and the
-// JSON access the Python code does on parsed replies (d.get, `a or b`, iterating a list that may be missing).
+// JSON access on parsed replies (d.get, `a or b`, iterating a list that may be missing).
 public static partial class Py
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -145,7 +145,7 @@ public static partial class Py
         : $"'utf-8' codec can't decode bytes in position {start - origin}-{end - 1 - origin}: {reason}";
 
     // ---------------------------------------------------------------------------------------------
-    // JSON access as the Python code does it on parsed replies
+    // JSON access on parsed replies, Python style
     // ---------------------------------------------------------------------------------------------
 
     /// <summary><c>a or b</c>.</summary>

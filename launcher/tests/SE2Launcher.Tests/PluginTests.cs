@@ -41,24 +41,56 @@ public class VesperLinkTests
     }
 
     [Fact]
-    public void Companion_status_comes_from_its_pid_file()
+    public void Her_settings_page_shows_while_she_is_up_in_game()
     {
         using var w = new World();
         w.InstallVesper();
         string home = w.Dir("vesper-home");
         w.Machine.Vars["SE2_VESPER_HOME"] = home;
+        Assert.DoesNotContain(Inspect(w).Actions, a => a.Id == "open-settings"); // the game is not running
 
-        var r = Inspect(w);
-        Assert.Contains(r.Notes, n => n.Level == Level.Info && n.Text.Contains("not running"));
-        Assert.Contains(r.Actions, a => a.Id == "start-companion");
-
+        w.Machine.Run("SpaceEngineers2", 4242);
+        var state = GameState.Read(w.Machine);
         File.WriteAllText(Path.Combine(home, "companion.pid"), """{"pid": 4242}""");
-        Assert.Contains(Inspect(w).Actions, a => a.Id == "start-companion"); // stale pid
-        w.Machine.Run("python", 4242);
-        r = Inspect(w);
-        Assert.Contains(r.Notes, n => n.Level == Level.Ok && n.Text.Contains("companion running"));
-        Assert.DoesNotContain(r.Actions, a => a.Id == "start-companion");
-        Assert.Equal(4242, VesperLinkPlugin.CompanionPid(w.Machine));
+        string page = Path.Combine(home, "settings_page.json");
+        File.WriteAllText(page, """{"url": "http://127.0.0.1:41987/abc/", "pid": 4242, "started": 1.0}""");
+        var r = Inspect(w, state);
+        Assert.Contains(r.Notes, n => n.Level == Level.Ok && n.Text.Contains("Vesper is up"));
+        var open = Assert.Single(r.Actions, a => a.Id == "open-settings");
+        Assert.False(open.NeedsGameClosed);
+        Assert.Equal("http://127.0.0.1:41987/abc/", VesperLinkPlugin.SettingsPage(w.Machine));
+        Assert.DoesNotContain(r.Notes, n => n.Text.Contains("outside the game")); // her pid is the game's
+
+        File.WriteAllText(page, """{"url": "http://127.0.0.1:41987/abc/", "pid": 999}"""); // left by a crashed game
+        Assert.DoesNotContain(Inspect(w, state).Actions, a => a.Id == "open-settings");
+        File.WriteAllText(page, """{"url": "https://example.com/", "pid": 4242}"""); // only a page on this PC
+        Assert.Null(VesperLinkPlugin.SettingsPage(w.Machine));
+    }
+
+    [Fact]
+    public void A_companion_outside_the_game_is_pointed_out()
+    {
+        using var w = new World();
+        w.InstallVesper();
+        string home = w.Dir("vesper-home");
+        w.Machine.Vars["SE2_VESPER_HOME"] = home;
+        File.WriteAllText(Path.Combine(home, "companion.pid"), """{"pid": 777}""");
+        Assert.DoesNotContain(Inspect(w).Notes, n => n.Text.Contains("outside the game")); // stale pid
+        w.Machine.Run("vesper", 777);
+        Assert.Contains(Inspect(w).Notes, n => n.Level == Level.Info && n.Text.Contains("outside the game"));
+        Assert.Equal(777, VesperLinkPlugin.CompanionPid(w.Machine));
+    }
+
+    [Fact]
+    public void A_deploy_without_her_dlls_loads_but_says_she_stays_off()
+    {
+        using var w = new World();
+        w.InstallVesper();
+        File.Delete(Path.Combine(w.RepoRoot, "SE2Vesper", "bin", "Deploy", "Vesper.Companion.dll"));
+        var r = Inspect(w);
+        Assert.True(r.Loadable);
+        Assert.Contains(r.Notes, n => n.Level == Level.Warn && n.Text.Contains("Vesper.Companion.dll"));
+        Assert.Contains(VesperLinkPlugin.Files, f => f == "sherpa-onnx-c-api.dll");
     }
 
     [Fact]
@@ -149,6 +181,21 @@ public class VesperLinkTests
 
         w.Write(@"Roaming\SpaceEngineers2\Vesper\loader.log", "x [loader] Vesper failed to load and is off for this session:\n");
         Assert.Contains("loader.log", Inspect(w, state).Live!.Text);
+    }
+
+    [Fact]
+    public async Task The_checkouts_vesper_cmd_runs_from_any_folder_name()
+    {
+        // Build / Update / Rebuild run <repo>\vesper.cmd through cmd.exe: a stand-in that echoes its arguments
+        using var w = new World();
+        string repo = w.Dir(@"Program Files (x86)\R&D checkout");
+        string shim = Path.Combine(repo, "vesper.cmd");
+        File.WriteAllText(shim, "@echo off\r\necho args: %*\r\nexit /b 3\r\n");
+        var lines = new List<string>();
+        var e = await Assert.ThrowsAsync<CommandFailed>(() =>
+            CommandRunner.RunAsync("cmd.exe", VesperLinkPlugin.CmdLine(shim, "link install --no-enable"), "vesper.cmd link install --no-enable", repo, lines.Add, CancellationToken.None));
+        Assert.Contains("args: link install --no-enable", lines);
+        Assert.Contains("exited with code 3", e.Message);
     }
 }
 

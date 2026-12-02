@@ -1,7 +1,7 @@
 namespace Vesper.Voice.Tests;
 
-/// <summary>speakable() and _speed() must say exactly what voice.py says (expected values come from running the
-/// Python functions on the same inputs).</summary>
+/// <summary>Speakable and Speed must say exactly what earlier versions said (the expected values were captured from
+/// the Python implementation on the same inputs).</summary>
 public class SpeechTextTests
 {
     [Theory]

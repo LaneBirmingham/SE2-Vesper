@@ -5,8 +5,7 @@ using Vesper.Core.Json;
 
 namespace Vesper.Core.Vrb;
 
-// Lossless JSON view of a decoded archive, meant for humans and agents to read and edit. Python:
-// se2_vesper/vrb/jsonview.py.
+// Lossless JSON view of a decoded archive, meant for humans and agents to read and edit.
 //
 // Conventions ("$"-prefixed keys are metadata, everything else is a real member name):
 //
@@ -26,19 +25,19 @@ namespace Vesper.Core.Vrb;
 // BigInteger when bigger), double, bool, null. FromJson gives numbers the CLR type of their schema, so its tree looks
 // like the decoder's.
 
-/// <summary>JSON that does not fit the archive's types (Python: <c>JsonViewError</c>).</summary>
+/// <summary>JSON that does not fit the archive's types (<c>--json</c> errors name it <c>JsonViewError</c>).</summary>
 public sealed class JsonViewException(string message) : CodecException(message);
 
 public static class JsonView
 {
-    /// <summary>The JSON of a value (Python: <c>to_json</c>).</summary>
+    /// <summary>The JSON of a value.</summary>
     public static object? ToJson(TypeModel model, int schemaIndex, object? value)
     {
         var s = model.Schema(schemaIndex);
         return new ToJsonVisitor(model).Value(s, TypeModel.ToSerializerFlags(s.Flags), value);
     }
 
-    /// <summary>The value of some JSON (Python: <c>from_json</c>).</summary>
+    /// <summary>The value of some JSON.</summary>
     public static object? FromJson(TypeModel model, int schemaIndex, object? j)
     {
         var s = model.Schema(schemaIndex);
@@ -273,7 +272,7 @@ public static class JsonView
         }
 
         /// <summary>The CLR type the decoder gives this schema, when the JSON value fits it; otherwise the value as
-        /// is, so the encoder raises the error the Python raises.</summary>
+        /// is, so the encoder reports what does not fit.</summary>
         private static object? ExactType(int i, object? j)
         {
             if (i == Predefined.Char) return j is string { Length: 1 } cs ? cs[0] : j;
@@ -372,7 +371,7 @@ public static class JsonView
 
         private object? PyInt(object? j)
         {
-            // Python: int(j["$name"]); the decoder reads these as an i32
+            // int(j["$name"]); the decoder reads these as an i32
             if (VrbValues.TryInteger(j, out var n)) return n >= int.MinValue && n <= int.MaxValue ? (int)n : j;
             if (j is double dd && double.IsFinite(dd)) return PyInt(new BigInteger(Math.Truncate(dd)));
             if (j is string s && BigInteger.TryParse(s.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var p))
@@ -384,7 +383,7 @@ public static class JsonView
         private int? ObjectId(object? j)
         {
             if (j is null) return null;
-            // Python masks it to 32 bits when it writes the compact int; so does this cast
+            // masked to 32 bits when written as the compact int, by this cast
             if (VrbValues.TryInteger(j, out var n)) return unchecked((int)(uint)(n & uint.MaxValue));
             throw Error($"bad $id {Codec.Describe(j)}");
         }

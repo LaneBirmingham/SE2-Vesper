@@ -81,7 +81,7 @@ public class CodecTests
         var exact = Encode(m, Sample());
         var loose = Sample();
         loose["A"] = 5L;
-        loose["P"] = new Dictionary<string, object?> { ["X"] = 1.5, ["Y"] = (short)-2 }; // a plain dict, as blueprint.py writes
+        loose["P"] = new Dictionary<string, object?> { ["X"] = 1.5, ["Y"] = (short)-2 }; // a plain dictionary, not a typed value
         loose["L"] = new[] { 1L, 2L, 3L };
         loose["Q"] = new Obj(Padded) { ["A"] = 1, ["B"] = 2UL };
         loose["S"] = new Obj(Shared, objectId: 3) { ["N"] = 9 };

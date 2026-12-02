@@ -8,7 +8,7 @@ using Vesper.Core.Model;
 namespace Vesper.Cli.Commands;
 
 /// <summary>
-/// The blueprint and world-save commands (Python: the cmd_* functions at the top of cli.py), over the model in
+/// The blueprint and world-save commands, over the model in
 /// Vesper.Core.Model. Read commands print compact text (or JSON with --json); edit commands build a spec, run it
 /// through <see cref="Spec.ApplySpec"/> and save in place after a backup (<c>--out NAME</c> writes a new blueprint,
 /// <c>--dry-run</c> writes nothing). Ships in worlds are only written while the game does not have that world loaded.
@@ -135,7 +135,7 @@ internal static class BlueprintCommands
         Cli.Command(sub, "spec-help", (_, cli) => cli.Print(Spec.Help), "spec format", target: false);
     }
 
-    /// <summary>cli.py's <c>_edit_args</c>: --out, --name, --dry-run, --no-backup, --skip-game-check.</summary>
+    /// <summary>The options of every edit command: --out, --name, --dry-run, --no-backup, --skip-game-check.</summary>
     public static void EditArgs(ArgParser sp)
     {
         sp.Add("--out", metavar: "NAME", help: "write a new blueprint (folder NAME) instead of editing in place");

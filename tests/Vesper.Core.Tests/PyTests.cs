@@ -74,7 +74,7 @@ public class PyTests
         Assert.Equal("ff", Py.Format("{n:x}", new Dictionary<string, object?> { ["n"] = 255L }));
     }
 
-    /// <summary>Thousands of templates and format specs (Differential/format_reference.py wrote Data/py_format.json).</summary>
+    /// <summary>Thousands of templates and format specs (Data/py_format.json, captured from CPython 3.13).</summary>
     [Fact]
     public void FormatMatchesCPython()
     {

@@ -398,7 +398,7 @@ public class SettingsPageTests
         await p.Host.StopAsync();
         Assert.Null(SettingsPageInfo.Read(p.Host.Paths));
         Assert.False(File.Exists(Path.Combine(p.Dir.File("runtime"), SettingsPageInfo.ShortcutName)));
-        Assert.Empty(p.Host.Leftovers().Where(l => !l.StartsWith("her thread")));
+        Assert.DoesNotContain(p.Host.Leftovers(), l => !l.StartsWith("her thread"));
         Assert.True(await TestEnv.Eventually(() => p.Host.Leftovers().Count == 0));
     }
 
@@ -463,10 +463,10 @@ public class JobSetupTests
     {
         using var d = new TempDir();
         Touch(d.File("vesper.exe"));
-        Touch(Path.Combine(d.Path, "companion", "AGENTS.md"));
+        Touch(Path.Combine(d.Path, "workspace", "AGENTS.md"));
         var cli = JobSetup.Resolve(new Config(), d.Path, which: _ => null, findClaude: _ => "claude.exe");
         Assert.Null(cli.Unavailable);
-        Assert.Equal(Path.Combine(d.Path, "companion"), cli.Workspace);
+        Assert.Equal(Path.Combine(d.Path, "workspace"), cli.Workspace);
         Assert.Equal("vesper", cli.Command);
         Assert.Equal(d.Path, cli.PathDir);
     }
@@ -479,15 +479,17 @@ public class JobSetupTests
         Touch(Path.Combine(d.Path, "SE2Vesper", "SE2Vesper.csproj"));
         var deploy = Path.Combine(d.Path, "SE2Vesper", "bin", "Deploy");
         Directory.CreateDirectory(deploy);
-        Touch(d.File("pyproject.toml"));
-        Directory.CreateDirectory(Path.Combine(d.Path, "src", "se2_vesper"));
-        var py = JobSetup.Resolve(new Config(), deploy, which: n => n == "uv" ? "C:/uv/uv.exe" : null, findClaude: _ => "claude.exe");
-        Assert.Equal((d.Path, "uv run vesper", (string?)null, (string?)null), (py.Workspace, py.Command, py.PathDir, py.Unavailable));
-        // without the Python CLI: the C# one built in the checkout
-        var built = Path.Combine(d.Path, "src", "Vesper.Cli", "bin", "Release", "net9.0");
-        Touch(Path.Combine(built, "vesper.exe"));
+        var notBuilt = JobSetup.Resolve(new Config(), deploy, which: _ => null, findClaude: _ => "claude.exe");
+        Assert.Equal(d.Path, notBuilt.Workspace);
+        Assert.Contains("vesper.cmd", notBuilt.Unavailable);
+        // the Debug build the tests make, then the Release one vesper.cmd makes, which wins
+        var debug = Path.Combine(d.Path, "src", "Vesper.Cli", "bin", "Debug", "net9.0");
+        Touch(Path.Combine(debug, "vesper.exe"));
         var cs = JobSetup.Resolve(new Config(), deploy, which: _ => null, findClaude: _ => "claude.exe");
-        Assert.Equal((d.Path, "vesper", built), (cs.Workspace, cs.Command, cs.PathDir));
+        Assert.Equal((d.Path, "vesper", debug, (string?)null), (cs.Workspace, cs.Command, cs.PathDir, cs.Unavailable));
+        var release = Path.Combine(d.Path, "src", "Vesper.Cli", "bin", "Release", "net9.0");
+        Touch(Path.Combine(release, "vesper.exe"));
+        Assert.Equal(release, JobSetup.Resolve(new Config(), deploy, which: _ => null, findClaude: _ => "claude.exe").PathDir);
     }
 
     [Fact]
@@ -506,7 +508,7 @@ public class JobSetupTests
         Assert.Contains("no workspace", none.Unavailable);
         Assert.Contains("jobs_workspace", none.Unavailable);
 
-        Touch(Path.Combine(plugin, "companion", "AGENTS.md"));
+        Touch(Path.Combine(plugin, "workspace", "AGENTS.md"));
         var noCli = JobSetup.Resolve(new Config(), plugin, which: _ => null, findClaude: _ => "claude.exe");
         Assert.Contains("vesper.exe was not found", noCli.Unavailable);
         Assert.Contains("vesper_cli", noCli.Unavailable);

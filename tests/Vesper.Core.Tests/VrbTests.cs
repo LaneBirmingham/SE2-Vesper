@@ -3,7 +3,7 @@ using Vesper.Core.Vrb;
 
 namespace Vesper.Core.Tests;
 
-/// <summary>VR3B archive + reflected type model codec: byte-exact round trips (Python: tests/test_vrb.py).</summary>
+/// <summary>VR3B archive + reflected type model codec: byte-exact round trips.</summary>
 public class VrbTests
 {
     public static IEnumerable<object[]> Fixtures => TestPaths.Fixtures;
@@ -72,8 +72,7 @@ public class VrbTests
         Assert.ThrowsAny<Exception>(() => Document.Decode(data));
     }
 
-    /// <summary>What <c>vesper vrb dump</c> then <c>vesper vrb pack</c> do (Python: test_cli_dump_then_pack_keeps_the_value;
-    /// the CLI itself is ported later, this is the library path it takes).</summary>
+    /// <summary>What <c>vesper vrb dump</c> then <c>vesper vrb pack</c> do (the library path the CLI takes).</summary>
     [Fact]
     public void DumpThenPackKeepsTheValue()
     {
@@ -87,7 +86,7 @@ public class VrbTests
         Assert.Equal(Archive.Read(File.ReadAllBytes(src)).Main, Archive.Read(data).Main);
     }
 
-    // --- beyond test_vrb.py ---------------------------------------------------------------------
+    // --- more codec cases -----------------------------------------------------------------------
 
     [Theory]
     [MemberData(nameof(Fixtures))]

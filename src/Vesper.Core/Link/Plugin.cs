@@ -5,7 +5,7 @@ using Vesper.Core.Json;
 
 namespace Vesper.Core.Link;
 
-/// <summary>Building, installing or enabling the plugin failed (Python: <c>PluginError</c>).</summary>
+/// <summary>Building, installing or enabling the plugin failed (<c>--json</c> errors name it <c>PluginError</c>).</summary>
 public sealed class PluginException(string message) : Exception(message);
 
 /// <summary>Where vesper.exe runs from: a source checkout, the release zip, or neither.</summary>
@@ -13,8 +13,9 @@ public static class Install
 {
     static readonly AsyncLocal<string?> BaseOverride = new();
 
-    /// <summary>The folder vesper.exe is in (tests: whatever <see cref="UseBase"/> set on this async flow).</summary>
-    public static string BaseDir => BaseOverride.Value ?? AppContext.BaseDirectory;
+    /// <summary>The folder vesper.exe is in (tests: whatever <see cref="UseBase"/> set on this async flow), without the
+    /// trailing separator AppContext.BaseDirectory has, so the folders found from it print like any other path.</summary>
+    public static string BaseDir => Path.TrimEndingDirectorySeparator(BaseOverride.Value ?? AppContext.BaseDirectory);
 
     /// <summary>Tests: look for the checkout or the release zip from <paramref name="dir"/> until disposed.</summary>
     public static IDisposable UseBase(string? dir)
@@ -44,8 +45,8 @@ public static class Install
 }
 
 /// <summary>
-/// Building, deploying and enabling the SE2 Vesper game plugin (Python: <c>link/plugin.py</c>; <c>SE2Vesper/</c>, laid
-/// out like the PrototypeEngineers prototypes).
+/// Building, deploying and enabling the SE2 Vesper game plugin (<c>SE2Vesper/</c>, laid out like the PrototypeEngineers
+/// prototypes).
 ///
 /// Files the game loads (<see cref="InstallDir"/>): SE2Vesper.Loader.dll (the entry, -plugins: or DEV_PLUGINS: loads
 /// SE2Vesper.dll inside a try/catch), SE2Vesper.dll with 0Harmony.dll next to it, Vesper.Companion.dll (Vesper herself
@@ -454,7 +455,7 @@ public static class Plugin
 
     // ------------------------------------------------------------------ status
 
-    /// <summary>What <c>vesper link status</c> reports about the files (Python: <c>PluginStatus</c>).</summary>
+    /// <summary>What <c>vesper link status</c> reports about the files.</summary>
     public sealed class Status
     {
         public bool Installed;

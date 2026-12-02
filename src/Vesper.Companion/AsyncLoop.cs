@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 namespace Vesper.Companion;
 
 /// <summary>
-/// Her own thread with a single-threaded synchronization context, like the Python companion's asyncio loop: every
+/// Her own thread with a single-threaded synchronization context, like an asyncio event loop: every
 /// await in her code resumes here, so her state (the HUD, the jobs, the settings) is only ever touched by one
 /// thread, and nothing of hers runs on the caller's thread (in the game: never on the game thread). Other threads
 /// (keys, the keyboard hook, the voice, the MCP server) hand work over with <see cref="Run"/> or

@@ -8,8 +8,8 @@ using System.Text.Json.Nodes;
 namespace Vesper.Companion.Brains;
 
 /// <summary>
-/// Any OpenAI-compatible chat completions endpoint (<c>POST {api_base}/chat/completions</c>, streamed, tools)
-/// (Python: <c>brain.ApiBrain</c>). The request carries the settings' params (max_tokens, temperature, endpoint
+/// Any OpenAI-compatible chat completions endpoint (<c>POST {api_base}/chat/completions</c>, streamed, tools). The
+/// request carries the settings' params (max_tokens, temperature, endpoint
 /// extras such as DeepSeek's thinking switch). When the endpoint refuses one of them by name (newer OpenAI models take
 /// max_completion_tokens and no temperature), the turn is sent again without it and the request stays that way.
 /// </summary>

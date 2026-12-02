@@ -4,8 +4,8 @@ using Vesper.Core.Link;
 
 namespace Vesper.Cli.Commands;
 
-/// <summary>The text pieces link/commands.py shares between live, mission and holo (<c>_v</c>, <c>_pct</c>,
-/// <c>_dur</c>, <c>_check_text</c>, <c>_status_text</c>, <c>_event_line</c>...).</summary>
+/// <summary>The text pieces live, mission and holo share: vectors, percentages, durations, check reports, mission
+/// status and event lines.</summary>
 internal static class LinkText
 {
     /// <summary><c>_call</c>: one call on a connection of its own.</summary>

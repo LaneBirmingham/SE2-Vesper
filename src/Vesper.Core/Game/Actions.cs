@@ -2,7 +2,7 @@ using Vesper.Core.Json;
 
 namespace Vesper.Core.Game;
 
-// Toolbar actions available per block, from data/game_metadata.json (Python: game/actions.py).
+// Toolbar actions available per block, from data/game_metadata.json.
 //
 // game_metadata.json is produced by tools/GameMetadataExtractor (reads the game assemblies, no execution) and mirrors
 // the game's own rules (ToolbarActionInfo):
@@ -14,8 +14,7 @@ namespace Vesper.Core.Game;
 // A detail model applies to a block when every [Component] it requires is present on the block (matching the
 // component class or one of its base classes / interfaces).
 
-/// <summary>One toolbar action of a detail model (Python: <c>Action</c>; renamed so it does not clash with
-/// System.Action).</summary>
+/// <summary>One toolbar action of a detail model (not called Action: that would clash with System.Action).</summary>
 public sealed class BlockAction(string kind, string member, string detailModel, string label, string? valueType = null,
     IReadOnlyList<(string Name, long Value)>? @enum = null, IReadOnlyList<object?>? range = null)
 {
@@ -173,12 +172,12 @@ public sealed class GameMetadata
         return new GameMetadata((JsonDict)PyJson.Loads(r.ReadToEnd())!);
     });
 
-    /// <summary>The metadata shipped with Vesper, or a file (Python: <c>load_metadata</c>).</summary>
+    /// <summary>The metadata shipped with Vesper, or a file.</summary>
     public static GameMetadata Load(string? path = null) =>
         path is null ? Shipped.Value : new GameMetadata((JsonDict)PyJson.Loads(PyPath.ReadText(path))!);
 
-    /// <summary>Actions by <c>Member</c>, <c>Model.Member</c> or label (case-insensitive), optionally of one kind
-    /// (Python: <c>match_action</c>).</summary>
+    /// <summary>Actions by <c>Member</c>, <c>Model.Member</c> or label (case-insensitive), optionally of one
+    /// kind.</summary>
     public static List<BlockAction> MatchAction(IEnumerable<BlockAction> actions, string spec, string? kind = null)
     {
         var s = Py.Lower(Py.Strip(spec));

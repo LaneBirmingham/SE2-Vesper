@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace Vesper.Companion.Input;
 
-/// <summary>Key names in the settings (Python: <c>keys.vk_code</c>); <see cref="Prompts.KeysHelp"/> lists them.</summary>
+/// <summary>Key names in the settings; <see cref="Prompts.KeysHelp"/> lists them.</summary>
 public static class KeyNames
 {
     static readonly Dictionary<string, int> Named = new()
@@ -37,8 +37,8 @@ public static class KeyNames
 }
 
 /// <summary>
-/// Push-to-talk and the HUD keys, polled at 100 Hz with <c>GetAsyncKeyState</c> on a thread of its own (Python:
-/// <c>keys.KeyWatcher</c>): works while the game has the focus and takes nothing from it. Calls
+/// Push-to-talk and the HUD keys, polled at 100 Hz with <c>GetAsyncKeyState</c> on a thread of its own: works while
+/// the game has the focus and takes nothing from it. Calls
 /// <c>onChange(name, down)</c> on every press and release.
 /// </summary>
 public sealed class KeyWatcher : IDisposable
@@ -51,7 +51,7 @@ public sealed class KeyWatcher : IDisposable
     Thread? _thread;
 
     /// <summary>Bindings by name ("ptt": ["F3"]). A binding with an unknown key is left out and reported in
-    /// <see cref="Problems"/> (Python stopped her there).</summary>
+    /// <see cref="Problems"/> (earlier versions stopped her there).</summary>
     public KeyWatcher(IReadOnlyDictionary<string, List<string>> bindings, Action<string, bool> onChange, TimeSpan? poll = null)
     {
         _bindings = [];

@@ -10,7 +10,7 @@ using Vesper.Core.Vrb;
 
 namespace Vesper.Core;
 
-// Python behaviour the model layer leans on, so messages, selectors and name patterns come out as the Python Vesper
+// Python behaviour the model layer leans on, so messages, selectors and name patterns come out as they always have
 // prints them: repr/str, format(x, 'g'), float()/int() parsing, shlex.split, fnmatch, str.format with keywords, and
 // the exceptions Python raises where the CLI reports them (ValueError, KeyError) or does not (IndexError, TypeError).
 
@@ -579,7 +579,7 @@ public static partial class Py
 
     // A port of CPython's Objects/stringlib/unicode_format.h (MarkupIterator, parse_field, field_name_split) and
     // Python/formatter_unicode.c (the format spec of str and int, and of int as a float), so a name pattern gives the
-    // same text, or the same error message, as template.format(**kwargs) in the Python Vesper.
+    // same text, or the same error message, as Python's template.format(**kwargs).
 
     /// <summary>
     /// Python's <c>template.format(**kwargs)</c> for string and integer keywords. Throws <see cref="PyKeyError"/>,
@@ -1165,7 +1165,7 @@ public static partial class Py
 
 /// <summary>
 /// Path text as Python's pathlib prints it, and its file helpers (Python reads with universal newlines and writes
-/// os.linesep, so the files Vesper writes have CRLF line ends on Windows like the Python version's).
+/// os.linesep, so the files Vesper writes have CRLF line ends on Windows, as they always had).
 /// </summary>
 public static class PyPath
 {

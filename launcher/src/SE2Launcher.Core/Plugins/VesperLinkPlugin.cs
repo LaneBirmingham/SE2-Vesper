@@ -4,20 +4,34 @@ using System.Text.Json;
 namespace SE2Launcher.Core.Plugins;
 
 /// <summary>
-/// SE2 Vesper (this repo's SE2Vesper/, laid out like the PrototypeEngineers prototypes). `vesper link install` builds it
-/// and deploys it to SE2Vesper/bin/Deploy (or SE2_VESPER_PLUGIN): SE2Vesper.Loader.dll is what the game loads. While the
-/// game runs, the plugin writes status.json and its logs to its runtime folder, %APPDATA%\SpaceEngineers2\Vesper (or
-/// SE2_VESPER_LINK); the kill switch file lives there too.
+/// SE2 Vesper (this repo's SE2Vesper/, laid out like the PrototypeEngineers prototypes). `vesper.cmd link install`
+/// builds it and deploys it to SE2Vesper/bin/Deploy (or SE2_VESPER_PLUGIN): SE2Vesper.Loader.dll is what the game
+/// loads, and Vesper herself (her DLLs next to it) runs inside the plugin. While the game runs, the plugin writes
+/// status.json and its logs to its runtime folder, %APPDATA%\SpaceEngineers2\Vesper (or SE2_VESPER_LINK); the kill
+/// switch file lives there too. Her settings page, while she is up, is named in settings_page.json in her data folder
+/// (~/.se2-vesper or SE2_VESPER_HOME).
 /// </summary>
 public sealed class VesperLinkPlugin : ILaunchPlugin
 {
-    public static readonly string[] Files = ["SE2Vesper.Loader.dll", "SE2Vesper.dll", "0Harmony.dll"];
+    /// <summary>The plugin: the loader the game loads, the plugin, Harmony.</summary>
+    public static readonly string[] PluginFiles = ["SE2Vesper.Loader.dll", "SE2Vesper.dll", "0Harmony.dll"];
+
+    /// <summary>Vesper herself, inside the plugin: her assemblies, NAudio (sound), sherpa-onnx and onnxruntime (speech).
+    /// Without them the plugin still loads and she stays off.</summary>
+    public static readonly string[] CompanionFiles =
+    [
+        "Vesper.Companion.dll", "Vesper.Voice.dll", "Vesper.Core.dll", "NAudio.Core.dll", "NAudio.Wasapi.dll",
+        "System.Numerics.Tensors.dll", "sherpa-onnx.dll", "sherpa-onnx-c-api.dll", "onnxruntime.dll",
+    ];
+
+    /// <summary>Every file a deploy holds (the plugin's first).</summary>
+    public static readonly string[] Files = [.. PluginFiles, .. CompanionFiles];
 
     public string Id => "vesper-link";
 
     public string Name => "Vesper";
 
-    public string Description => "The ship AI: her HUD, holo tables and drone missions in game (and the link your coding agent uses).";
+    public string Description => "The ship AI in game: her voice and HUD, holo tables, drone missions, and the link your coding agent uses.";
 
     /// <summary>The plugin files the game loads.</summary>
     public static string? PluginDir(LauncherContext ctx) =>
@@ -37,8 +51,8 @@ public sealed class VesperLinkPlugin : ILaunchPlugin
     {
         string? dir = PluginDir(ctx);
         string runtime = RuntimeDir(ctx);
-        string? entry = dir is null ? null : Path.Combine(dir, Files[0]);
-        bool installed = dir is not null && Files.All(f => File.Exists(Path.Combine(dir, f)));
+        string? entry = dir is null ? null : Path.Combine(dir, PluginFiles[0]);
+        bool installed = dir is not null && PluginFiles.All(f => File.Exists(Path.Combine(dir, f)));
         bool haveRepo = ctx.RepoRoot is not null && File.Exists(Path.Combine(ctx.RepoRoot, "SE2Vesper", "SE2Vesper.slnx"));
 
         var r = new PluginReport
@@ -56,8 +70,11 @@ public sealed class VesperLinkPlugin : ILaunchPlugin
             return r;
         }
 
-        DateTime installedAt = Files.Select(f => File.GetLastWriteTime(Path.Combine(dir!, f))).Max();
+        DateTime installedAt = PluginFiles.Select(f => File.GetLastWriteTime(Path.Combine(dir!, f))).Max();
         r.Notes.Add(new Note(Level.Ok, $"Built {Ago(installedAt, ctx.Machine.Now)}"));
+        if (CompanionFiles.Where(f => !File.Exists(Path.Combine(dir!, f))).ToList() is { Count: > 0 } missing)
+            r.Notes.Add(new Note(Level.Warn, $"Vesper herself is missing from this deploy ({string.Join(", ", missing)}): she stays off in game"
+                                             + (haveRepo ? " until you Rebuild" : "")));
         if (File.Exists(Path.Combine(ctx.Game.Root, "VesperLink", "VesperLink.dll")))
             r.Notes.Add(new Note(Level.Info, "The old Vesper Link install is still in the game folder: Rebuild removes it"));
 
@@ -84,19 +101,15 @@ public sealed class VesperLinkPlugin : ILaunchPlugin
                 r.Actions.Add(new PluginAction("dev-plugins-off", "Remove from game config", NeedsGameClosed: true));
         }
 
-        if (haveRepo && CompanionHome(ctx.Machine) is not null)
+        // Vesper herself: up in the game (her settings page), or a companion outside it (`vesper companion run`)
+        if (SettingsPage(ctx.Machine) is not null)
         {
-            if (CompanionPid(ctx.Machine) is not null)
-            {
-                r.Notes.Add(new Note(Level.Ok, "Vesper companion running (F3 to talk, F10 pins the HUD)"));
-            }
-            else
-            {
-                r.Notes.Add(new Note(Level.Info, selected
-                    ? "Vesper companion not running: it starts with the game"
-                    : "Vesper companion not running"));
-                r.Actions.Add(new PluginAction("start-companion", "Start Vesper"));
-            }
+            r.Notes.Add(new Note(Level.Ok, "Vesper is up (F3 to talk, ScrollLock to type)"));
+            r.Actions.Add(new PluginAction("open-settings", "Her settings page"));
+        }
+        else if (CompanionPid(ctx.Machine) is { } pid && pid != game.Pid)
+        {
+            r.Notes.Add(new Note(Level.Info, "Vesper is running outside the game (vesper companion run): she stays off in game while it runs"));
         }
 
         r.Live = game.Running ? LiveStatus(ctx, runtime, game, selected) : null;
@@ -193,7 +206,7 @@ public sealed class VesperLinkPlugin : ILaunchPlugin
             return false;
         return dev.Split(';', StringSplitOptions.RemoveEmptyEntries)
             .Any(e => Path.GetFileName(e.Trim()) is var name
-                      && (name.Equals(Files[0], StringComparison.OrdinalIgnoreCase) || name.Equals("VesperLink.dll", StringComparison.OrdinalIgnoreCase))
+                      && (name.Equals(PluginFiles[0], StringComparison.OrdinalIgnoreCase) || name.Equals("VesperLink.dll", StringComparison.OrdinalIgnoreCase))
                       || SamePath(e.Trim(), entry));
     }
 
@@ -209,12 +222,12 @@ public sealed class VesperLinkPlugin : ILaunchPlugin
         }
     }
 
-    /// <summary>The companion's data dir (`vesper companion`: SE2_VESPER_HOME or ~/.se2-vesper).</summary>
+    /// <summary>Her data folder (SE2_VESPER_HOME or ~/.se2-vesper): settings, settings_page.json, companion.pid.</summary>
     public static string? CompanionHome(IMachine m) =>
         m.Env("SE2_VESPER_HOME") is { Length: > 0 } h ? h
         : m.Env("USERPROFILE") is { Length: > 0 } u ? Path.Combine(u, ".se2-vesper") : null;
 
-    /// <summary>The running companion's pid from its companion.pid, or null.</summary>
+    /// <summary>The pid in companion.pid while that process is alive (the game's when she runs in it), or null.</summary>
     public static int? CompanionPid(IMachine m)
     {
         if (CompanionHome(m) is not { } home)
@@ -223,40 +236,16 @@ public sealed class VesperLinkPlugin : ILaunchPlugin
         return j?.Long("/pid") is { } pid && m.IsAlive((int)pid) ? (int)pid : null;
     }
 
-    /// <summary>Starts the companion when the game starts with Vesper Link and it is not up yet.</summary>
-    public async Task PrepareLaunchAsync(LauncherContext ctx, Action<string> log, CancellationToken ct)
+    /// <summary>Her settings page while she is up: the URL in settings_page.json, when the process that serves it is
+    /// alive and the page is on this PC; else null.</summary>
+    public static string? SettingsPage(IMachine m)
     {
-        if (ctx.RepoRoot is null || CompanionHome(ctx.Machine) is null || CompanionPid(ctx.Machine) is not null)
-            return;
-        try
-        {
-            StartCompanion(ctx, log);
-        }
-        catch (CommandFailed e)
-        {
-            log($"Vesper companion not started: {e.Message}");
-            return;
-        }
-        for (int i = 0; i < 40 && CompanionPid(ctx.Machine) is null; i++)
-            await Task.Delay(250, ct);
-    }
-
-    private static void StartCompanion(LauncherContext ctx, Action<string> log)
-    {
-        string uv = Uv(ctx);
-        // its own console window: the companion takes typed lines and shows what she hears
-        var psi = new ProcessStartInfo(uv) { UseShellExecute = true, WorkingDirectory = ctx.RepoRoot! };
-        foreach (string a in (string[])["run", "vesper", "companion", "run"])
-            psi.ArgumentList.Add(a);
-        try
-        {
-            Process.Start(psi)?.Dispose();
-        }
-        catch (System.ComponentModel.Win32Exception e)
-        {
-            throw new CommandFailed($"could not start the companion: {e.Message}");
-        }
-        log("Started the Vesper companion");
+        if (CompanionHome(m) is not { } home)
+            return null;
+        var j = Json.Load(Path.Combine(home, "settings_page.json"));
+        if (j?.Str("/url") is not { } url || !url.StartsWith("http://127.0.0.1:", StringComparison.Ordinal))
+            return null;
+        return j?.Long("/pid") is { } pid && m.IsAlive((int)pid) ? url : null;
     }
 
     public async Task RunActionAsync(string actionId, LauncherContext ctx, Action<string> log, CancellationToken ct)
@@ -264,13 +253,15 @@ public sealed class VesperLinkPlugin : ILaunchPlugin
         switch (actionId)
         {
             case "install":
-                await Vesper(ctx, ["link", "install", "--no-enable"], log, ct);
+                await Vesper(ctx, "link install --no-enable", log, ct);
                 break;
             case "dev-plugins-off":
-                await Vesper(ctx, ["link", "disable"], log, ct);
+                await Vesper(ctx, "link disable", log, ct);
                 break;
-            case "start-companion":
-                StartCompanion(ctx, log);
+            case "open-settings":
+                string url = SettingsPage(ctx.Machine) ?? throw new CommandFailed("her settings page is not up (is the game running with Vesper?)");
+                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
+                log("Opened her settings page");
                 break;
             case "kill-switch-off":
                 File.Delete(Path.Combine(RuntimeDir(ctx), "disabled"));
@@ -281,17 +272,19 @@ public sealed class VesperLinkPlugin : ILaunchPlugin
         }
     }
 
-    private static Task Vesper(LauncherContext ctx, string[] args, Action<string> log, CancellationToken ct) =>
-        CommandRunner.RunAsync(Uv(ctx), ["run", "vesper", .. args], ctx.RepoRoot, log, ct);
-
-    private static string Uv(LauncherContext ctx)
+    /// <summary>The checkout's vesper command (vesper.cmd: builds vesper.exe when its sources changed, then runs it).
+    /// <paramref name="args"/> are plain words: no quoting needed.</summary>
+    private static Task Vesper(LauncherContext ctx, string args, Action<string> log, CancellationToken ct)
     {
-        string uv = CommandRunner.Which("uv", ctx.Machine)
-                    ?? Path.Combine(ctx.Machine.Env("USERPROFILE") ?? "", ".local", "bin", "uv.exe");
-        if (!File.Exists(uv))
-            throw new CommandFailed("uv was not found (https://docs.astral.sh/uv/): it runs the vesper CLI");
-        return uv;
+        string shim = Path.Combine(ctx.RepoRoot ?? throw new CommandFailed("needs the SE2-Vesper checkout"), "vesper.cmd");
+        if (!File.Exists(shim))
+            throw new CommandFailed($"{shim} not found: this checkout has no vesper command");
+        return CommandRunner.RunAsync("cmd.exe", CmdLine(shim, args), $"vesper.cmd {args}", ctx.RepoRoot, log, ct);
     }
+
+    /// <summary>cmd.exe's command line for a batch file and its arguments. /s: cmd drops the outer quotes and keeps
+    /// the ones around the path, whatever characters it holds (spaces, parentheses, ampersands).</summary>
+    internal static string CmdLine(string batch, string args) => $"/d /s /c \"\"{batch}\" {args}\"";
 
     private static string? FileVersion(string path)
     {

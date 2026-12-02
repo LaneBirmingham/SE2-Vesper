@@ -4,7 +4,7 @@ using System.Text;
 namespace Vesper.Companion.Input;
 
 /// <summary>
-/// The line being typed to her in game (Python: <c>chatline.LineEditor</c>). <see cref="Key"/> returns what happened:
+/// The line being typed to her in game. <see cref="Key"/> returns what happened:
 /// "submit", "cancel", "edit" or "".
 /// </summary>
 public sealed class LineEditor(int? closeVk = null, Func<string>? paste = null)
@@ -60,7 +60,7 @@ public sealed class LineEditor(int? closeVk = null, Func<string>? paste = null)
 }
 
 /// <summary>
-/// Typing to her in game (Python: <c>chatline.TypeCapture</c>): while the line is open, a low-level keyboard hook
+/// Typing to her in game: while the line is open, a low-level keyboard hook
 /// (<c>WH_KEYBOARD_LL</c>, installed only then, on a thread of its own) turns key presses into text and swallows
 /// them, so the game does not see them (W does not fly the ship while you type "what"). Releases always reach the
 /// game, so a key held when the line opened is not left stuck down. Modifiers, Alt combos (Alt+Tab) and the Windows

@@ -111,10 +111,12 @@ public partial class App : Application
     {
         var game = new GameInstall(@"F:\SteamLibrary\steamapps\common\SpaceEngineers2", "26536832");
         var state = new GameState(true, 4242, m.Now.AddMinutes(-12));
-        var vesper = new PluginReport { Id = "vesper-link", EntryDll = @"E:\Dev\SE2-Vesper\SE2Vesper\bin\Deploy\SE2Vesper.Loader.dll", Version = "0.2.0" };
+        var vesper = new PluginReport { Id = "vesper-link", EntryDll = @"E:\Dev\SE2-Vesper\SE2Vesper\bin\Deploy\SE2Vesper.Loader.dll", Version = "0.3.0" };
         vesper.Notes.Add(new Note(Level.Ok, "Built today 14:02"));
         vesper.Notes.Add(new Note(Level.Info, "A newer build from 3 min ago is ready to deploy"));
+        vesper.Notes.Add(new Note(Level.Ok, "Vesper is up (F3 to talk, ScrollLock to type)"));
         vesper.Actions.Add(new PluginAction("install", "Update", NeedsGameClosed: true, Primary: true));
+        vesper.Actions.Add(new PluginAction("open-settings", "Her settings page"));
         vesper.Live = new Note(Level.Ok, "Linked to \"Asteroid Outpost\" - 1 mission running");
         var vbind = new PluginReport { Id = "vbind", EntryDll = @"F:\SteamLibrary\steamapps\common\SpaceEngineers2\Game2\Kontrol.Adapters.SpaceEngineers2.dll", Version = "0.4.3" };
         vbind.Notes.Add(new Note(Level.Ok, "Kontrol adapter 0.4.3 installed"));

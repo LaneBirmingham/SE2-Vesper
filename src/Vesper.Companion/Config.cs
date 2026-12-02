@@ -7,8 +7,8 @@ using System.Text.RegularExpressions;
 namespace Vesper.Companion;
 
 /// <summary>
-/// Her settings: <c>~/.se2-vesper/companion.json</c>, every key optional (Python: <c>config.Config</c>). Same keys,
-/// defaults and legacy handling as the Python companion, so both read and write the same file; secrets live in the
+/// Her settings: <c>~/.se2-vesper/companion.json</c>, every key optional. Same keys,
+/// defaults and legacy handling as earlier versions, so a file they wrote reads as it did; secrets live in the
 /// credential store, never here.
 /// </summary>
 public sealed class Config
@@ -62,7 +62,7 @@ public sealed class Config
     public string AgentEffort { get; set; } = "low"; // low/medium/high/xhigh/max; empty: the agent's default
     public List<string> AgentBuiltinTools { get; set; } = ["Bash", "Read", "Write", "Edit", "Grep", "Glob", "Skill"]; // --tools
     public List<string> AgentTools { get; set; } = // allowed without asking (--allowedTools)
-        ["Bash(uv run vesper:*)", "Bash(vesper:*)", "Read", "Grep", "Glob", "Write", "Edit", "Skill"];
+        ["Bash(vesper:*)", "Read", "Grep", "Glob", "Write", "Edit", "Skill"];
     public int MaxJobs { get; set; } = 3;
     public int JobTimeoutS { get; set; } = 1800;
     // HUD: seconds it stays up after the last activity (talking, a reply, a job change).
@@ -114,7 +114,7 @@ public sealed class Config
         return cfg;
     }
 
-    /// <summary>Writes every setting (Python's layout: <c>json.dumps(asdict(cfg), indent=2)</c>).</summary>
+    /// <summary>Writes every setting (the layout earlier versions wrote: <c>json.dumps</c> with indent 2, in declaration order).</summary>
     public string Save(string? path = null)
     {
         var p = path ?? CompanionPaths.Default().ConfigFile;

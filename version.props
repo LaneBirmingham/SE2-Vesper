@@ -1,0 +1,11 @@
+<Project>
+  <!--
+    The one version of SE2 Vesper: the plugin, Vesper herself, vesper.exe, the launcher and the release zip.
+    Imported by SE2Vesper/, src/ and launcher/ Directory.Build.props; package.ps1 reads it too.
+    -p:Version=... on a build overrides it.
+  -->
+  <PropertyGroup>
+    <VesperVersion>0.3.0</VesperVersion>
+    <Version Condition="'$(Version)' == ''">$(VesperVersion)</Version>
+  </PropertyGroup>
+</Project>

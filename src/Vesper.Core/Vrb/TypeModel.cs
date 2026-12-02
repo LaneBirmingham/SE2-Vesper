@@ -3,12 +3,12 @@ using System.Text;
 
 namespace Vesper.Core.Vrb;
 
-// Self-describing type table of a VR3B archive. Python: se2_vesper/vrb/typemodel.py.
+// Self-describing type table of a VR3B archive.
 //
 // Mirrors TypeModelReader / TypeModelWriter / ReflectedTypeModel from VRage.Library. Indices below 512 refer to
 // predefined (built-in .NET) types; explicit names and schemas start at 512.
 
-/// <summary>SerializableTypeFlags (per type). Python: <c>TF_*</c>.</summary>
+/// <summary>SerializableTypeFlags (per type).</summary>
 public static class TypeFlags
 {
     public const int Polymorphic = 0x01;
@@ -21,7 +21,7 @@ public static class TypeFlags
     public const int CopyFlags = 0x80;
 }
 
-/// <summary>SerializerFlags (per member / call site). Python: <c>SF_*</c>.</summary>
+/// <summary>SerializerFlags (per member / call site).</summary>
 public static class SerializerFlags
 {
     public const int Polymorphic = 0x01;
@@ -38,8 +38,7 @@ public static class SerializerFlags
     public const int CompositeMask = PolyMask | SharedMask;
 }
 
-/// <summary>Indices of the predefined types. Python: <c>P_*</c>, <c>ARRAY_BASE</c>, <c>NULLABLE_BASE</c>,
-/// <c>FIRST_EXPLICIT</c>.</summary>
+/// <summary>Indices of the predefined types.</summary>
 public static class Predefined
 {
     public const int Object = 1, String = 2, Type = 3, Bool = 4, Char = 5, SByte = 6, Byte = 7;
@@ -64,7 +63,7 @@ public static class Predefined
 
     internal static int GenericArity(int i) => i switch { 20 or 21 or 22 => 1, 23 or 24 => 2, _ => 0 };
 
-    /// <summary>Byte size of the fixed-size primitives (Python: <c>PRIMITIVE_SIZES</c>), -1 for the others.</summary>
+    /// <summary>Byte size of the fixed-size primitives, -1 for the others.</summary>
     public static int PrimitiveSize(int i) => i switch
     {
         Bool or SByte or Byte => 1,
@@ -144,7 +143,7 @@ public abstract class Schema(int index, int name)
     /// <summary>SerializableTypeFlags (0 for collections).</summary>
     public virtual int Flags => 0;
 
-    // Per-schema answers the codec needs on every value (Python keeps them in dicts on the model). A schema belongs to
+    // Per-schema answers the codec needs on every value. A schema belongs to
     // one model and is never changed after it is built, so they can live on the schema itself.
     internal int FastKind = -1;
     internal sbyte NullableCache = -1, ValueTypeCache = -1;
@@ -172,7 +171,7 @@ public sealed class CompositeSchema(int index, int name, int flags = 0, int name
     public int Size { get; } = size;
     public List<Member> Members { get; } = members ?? [];
 
-    /// <summary>The member called <paramref name="name"/>, or null (Python: <c>member</c>).</summary>
+    /// <summary>The member called <paramref name="name"/>, or null.</summary>
     public Member? FindMember(string name)
     {
         foreach (var m in Members)
@@ -214,7 +213,7 @@ public sealed class DictSchema(int index, int name, int key, int value) : Schema
     public int Value { get; } = value;
 }
 
-/// <summary>A broken type table or a bad schema/name index (Python: <c>TypeModelError</c>).</summary>
+/// <summary>A broken type table or a bad schema/name index.</summary>
 public class TypeModelException(string message) : Exception(message);
 
 /// <summary>Names and schemas of one archive, plus helpers to resolve and extend them.</summary>
@@ -237,7 +236,7 @@ public sealed class TypeModel
 
     // -- flags --
 
-    /// <summary>The serializer flags a type's own flags imply (Python: <c>to_serializer_flags</c>).</summary>
+    /// <summary>The serializer flags a type's own flags imply.</summary>
     public static int ToSerializerFlags(int typeFlags)
     {
         int f = 0;
@@ -248,7 +247,7 @@ public sealed class TypeModel
     }
 
     /// <summary>Shifts the 'nested' polymorphic/shared-reference bits down one level
-    /// (SerializerEnumExtensions.Transfer; Python: <c>transfer</c>).</summary>
+    /// (SerializerEnumExtensions.Transfer).</summary>
     public static int Transfer(int flags)
     {
         flags &= ~SerializerFlags.Optional;
@@ -467,7 +466,7 @@ public sealed class TypeModel
         foreach (var s in Schemas) _byDisplay.TryAdd(DisplayName(s.Name), s.Index);
     }
 
-    /// <summary>The type name at a NameIndex, null for an empty predefined slot (Python: <c>name</c>).</summary>
+    /// <summary>The type name at a NameIndex, null for an empty predefined slot.</summary>
     public TypeName? GetName(int index)
     {
         if (index < FirstExplicit) return Predefined.Name(index);
@@ -612,7 +611,7 @@ public sealed class TypeModel
                 break;
             case CompositeSchema c:
             {
-                // members before the name schema, as the Python does: the order decides the new indices
+                // members before the name schema: the order decides the new indices
                 var members = new List<Member>(c.Members.Count);
                 foreach (var m in c.Members) members.Add(new Member(m.Name, m.Flags, m.Offset, ImportSchema(other, m.Schema)));
                 int nameSchema = c.NameSchema != 0 ? ImportSchema(other, c.NameSchema) : 0;

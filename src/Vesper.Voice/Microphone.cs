@@ -18,7 +18,7 @@ internal interface ICaptureSource : IDisposable
 internal delegate void CaptureHandler(ReadOnlySpan<float> block);
 
 /// <summary>
-/// The microphone (voice.py Microphone). The stream stays open while she runs, so the first word is never clipped,
+/// The microphone. The stream stays open while she runs, so the first word is never clipped,
 /// but audio is only kept while push-to-talk is held, plus the 0.3 s before the press; everything else is dropped as
 /// it arrives.
 /// </summary>
@@ -88,7 +88,7 @@ internal sealed class Microphone : IMicrophone
             _talkLength = 0;
             _ringFill = 0;
         }
-        // Tests: a 16 kHz mono wav stands in for what was said while the key was held (voice.py, same variable).
+        // Tests: a 16 kHz mono wav stands in for what was said while the key was held.
         if (Environment.GetEnvironmentVariable("SE2_VESPER_MIC_FILE") is { Length: > 0 } fake)
             return ReadWav(fake);
         return audio;

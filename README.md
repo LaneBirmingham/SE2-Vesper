@@ -12,18 +12,27 @@ prototypes (#SE2Prototypes).
 ## Try it
 
 Download `SE2Vesper_v<version>.zip` from [Releases](https://github.com/LaneBirmingham/SE2-Vesper/releases), unzip
-it anywhere you own and double-click `launch.cmd`. The first run sets Vesper up (Python, her packages and voice
-models) and asks how she should talk:
+it into a new folder you own and double-click `launch.cmd`. It starts the game from Steam with the plugin; Vesper
+runs inside it, nothing else to install. The first time, her settings page opens in your browser so you can pick how
+she talks:
 
 - **Claude Code**: your Claude login, no extra key. [Claude Code](https://claude.com/claude-code) also runs her
   background jobs (planning missions, ship setup), so it is the one thing to have installed and signed in.
 - **Any OpenAI-compatible API**: DeepSeek, OpenAI, OpenRouter, or a local server such as Ollama or LM Studio.
 
-Then it starts her and the game with the plugin. The zip's README covers keys, logs and removal. Requirements:
-Windows, Space Engineers 2 from Steam.
+Her voice and speech-to-text models (local, about 800 MB) download in the background on first use; until then she
+answers in text. Requirements: Windows, Space Engineers 2 from Steam, single player. The zip's README covers keys,
+the settings page, logs and removal.
 
 **Before you run it:** a plugin is code that runs inside the game with the same access to your PC as any program,
 and nobody signs or checks it. Only run builds from people you trust, and back up saves you care about.
+
+## Her settings page
+
+While the game runs she serves a page on 127.0.0.1: the conversation and a box to type to her, volume, speed, mute,
+how she talks (Claude Code or an endpoint, with a test button; keys go to the Windows Credential Manager), voice,
+microphone, keys, model downloads and where her jobs run. Open it with `/settings` on her chat line (ScrollLock),
+`Vesper.url` in `%APPDATA%\SpaceEngineers2\Vesper\`, or `vesper companion window`. Details in `docs/companion.md`.
 
 ## Ship setup from your coding agent
 
@@ -48,47 +57,24 @@ in game and everything is wired.
 Verified in game (SE2 4.0): edited blueprints paste cleanly, all generated tiles resolve as valid, groups and
 subgroups appear in the control panel, tooltips show the bound actions.
 
-### Live ship AI (Vesper Link, preview)
+### Live ship AI (Vesper Link)
 
-A game plugin connects Vesper to the running game: where your ships and the asteroids are, ship status, what the
-ore detectors see, and autonomous drone missions flown by the plugin itself:
+The plugin connects Vesper to the running game: where your ships and the asteroids are, ship status, what the ore
+detectors see, and autonomous drone missions flown by the plugin itself:
 
 > "Send the scout to survey the nearest asteroid and mark what it finds."
 
 Vesper plans the mission (`vesper mission survey Scout`), shows you the plan (waypoints, distance, time), and the
 plugin flies it: undock, sweep the asteroid at detector range, mark every ore find as a GPS point, come back and
-dock. It pauses when you take the controls and turns home on low power. From a checkout: `SE2Vesper/run-game.ps1`
-(or `vesper link install`, game closed; needs the .NET 9 SDK), then `vesper link status`. Details in
-`docs/vesper-link.md`.
+dock. It pauses when you take the controls and turns home on low power. Details in `docs/vesper-link.md`.
 
-### Vesper in game (voice companion, preview)
+## The vesper command
 
-`vesper companion run` (or the "Vesper" Start menu shortcut) puts Vesper in the game: hold **F3**, talk, let go.
-She answers out loud and on a HUD panel, and hands real work (planning and flying missions, ship setup, digging
-through the world) to labelled background jobs run by a coding agent, shown on the HUD until they report back.
-Speech to text runs on your PC; she talks through Claude Code with your Claude login (no extra key) or any
-OpenAI-compatible endpoint (DeepSeek, OpenAI, a local server: `vesper companion setup --mode api --key`). Needs
-`uv sync --extra companion`. Details in `docs/companion.md`.
-
-## Install
-
-Requirements: Windows with Space Engineers 2 installed (Steam), [uv](https://docs.astral.sh/uv/).
+The release zip ships `vesper.exe` next to the plugin; in a checkout `.\vesper.cmd` builds and runs it. It needs only
+the .NET 9 runtime, which the game already needs.
 
 ```sh
-git clone <this repo> SE2-Vesper && cd SE2-Vesper
-uv sync
-uv run vesper blueprints            # lists your blueprints
-uv tool install --editable .         # optional: `vesper` on PATH everywhere
-uv run vesper install-skill         # optional: the agent skill for Claude Code in any folder
-uv run vesper install-skill --agent codex   # or for Codex (~/.codex/skills), --dir <folder> for others
-```
-
-Inside this repository the skill is already available to Claude Code (`.claude/skills/`) and to agents that read
-`AGENTS.md` / `.agents/skills/`.
-
-## Using the CLI directly
-
-```sh
+vesper blueprints                          # lists your blueprints
 vesper info bullfrog                       # overview
 vesper blocks bullfrog "thrust=up"         # selectors: family=, type=, name=, thrust=, facing=, group=, has=, grid=
 vesper actions bullfrog "type=connector"   # what can be bound
@@ -101,9 +87,12 @@ vesper toolbar set bullfrog 1.2 --group Lights --action Powerable.Enabled
 vesper toolbar set bullfrog 1.5 --group Batteries --action ResourceContainer.Mode --value Charge
 vesper toolbar show bullfrog
 vesper restore bullfrog                    # undo the last change
+vesper install-skill                       # the agent skill for Claude Code in any folder (--agent codex, --dir)
 ```
 
 `vesper -h`, `vesper <command> -h` and `vesper spec-help` document everything. Add `--json` for machine output.
+Inside this repository the skill is already available to Claude Code (`.claude/skills/`) and to agents that read
+`AGENTS.md` / `.agents/skills/`.
 
 After editing, open the blueprint list in game (Shift+G), refresh, and paste. Ships already built in a world are not
 changed by editing their blueprint; edit them in the world save instead.
@@ -122,35 +111,50 @@ Exit the world to the main menu (or close the game) before editing; the game wou
 save. vesper reads the game's log to check, edits the save version the game will load next (main save or the
 autosave Continue picks), and backs it up to `VesperBackups/Worlds`. Load the world to see the changes.
 
-## Development
+## From source
+
+Requirements: Windows, Space Engineers 2 from Steam, the [.NET SDK](https://dotnet.microsoft.com/download) 9 or newer.
+
+```sh
+git clone https://github.com/LaneBirmingham/SE2-Vesper && cd SE2-Vesper
+.\vesper.cmd blueprints                          # builds vesper.exe the first time, then lists your blueprints
+SE2Vesper\run-game.ps1                           # build the plugin (Vesper inside), deploy to SE2Vesper\bin\Deploy, launch
+.\vesper.cmd link install                        # or: build, deploy and enable it for every game start (game closed)
+.\vesper.cmd link status                         # the whole chain: plugin, game, link
+```
 
 ```
-SE2Vesper/        the game plugin, a PrototypeEngineers-style project: SE2Vesper.csproj, VesperPlugin.cs, Game/
-                  (the only code touching the game; features in Game/Hooks.cs), plain-logic folders, SE2Core/
-                  (Keen's shared core, vendored), Loader/ (guards the game's start), run-game.ps1, deploy.cmd
-src/se2_vesper/   the vesper CLI and Vesper's companion app (Python)
-package/          the release zip's own files (launch.cmd, setup.ps1, README); package.ps1 builds the zip
-launcher/         SE2 Launcher (WPF), a dev launcher for Vesper and VBind's controllers
+src/Vesper.Core/       blueprint and world files: VR3B codec, model, specs, catalog, the link's pipe client
+src/Vesper.Cli/        vesper.exe
+src/Vesper.Companion/  Vesper herself: chat backends, jobs, keys, HUD state, the settings page
+src/Vesper.Voice/      microphone, speech to text and her voice (sherpa-onnx, NAudio), model downloads
+SE2Vesper/             the game plugin, a PrototypeEngineers-style project; Hosting/ runs her inside it
+skill/se2-vesper/      the agent skill
+package/, package.ps1  the release zip
+launcher/              SE2 Launcher (WPF), a dev launcher for Vesper and VBind's controllers
 ```
 
 ```sh
-uv run pytest                                   # codec round trips, model, specs, CLI, companion
+dotnet test Vesper.slnx                          # codec, model, CLI, companion, voice
 dotnet test SE2Vesper/tests/SE2Vesper.Tests      # plugin: flight, planners, missions (simulated), holo, HUD
-SE2Vesper/run-game.ps1                           # build, deploy to SE2Vesper/bin/Deploy, launch the game with it
-uv run vesper link check --built                 # offline load check against the installed game
-./package.ps1 -Test                             # dist/SE2Vesper_v<version>.zip
-vesper catalog --rebuild                         # after a game update
+dotnet test launcher/SE2Launcher.slnx            # the launcher
+.\vesper.cmd link check --built                  # offline load check against the installed game
+.\package.ps1 -Test                              # dist/SE2Vesper_v<version>.zip, unzipped and checked
+.\vesper.cmd catalog --rebuild                   # after a game update
 ```
 
 The plugin builds against your Steam install of the game, found automatically (`SE2Vesper/Game2Dir.local.props`
 remembers it). After a game update, Keen's `compat-check.ps1 -Root <this repo>` (from the PrototypeEngineers skill)
-reports which of Vesper's features still work, without starting the game.
+reports which of Vesper's features still work, without starting the game. `vesper companion run` hosts Vesper in a
+terminal instead of the game, for development (`docs/companion.md`).
 
 See `AGENTS.md` for the code map and `docs/blueprint-format.md` for the reverse-engineered file formats.
-`tools/GameMetadataExtractor` (.NET) regenerates the toolbar action metadata from the game assemblies.
+`tools/GameMetadataExtractor` regenerates the toolbar action metadata from the game assemblies.
 
 ## Licence
 
 MIT (`LICENSE`). `SE2Vesper/SE2Core/` is Keen Software House's PrototypeEngineers core, vendored unchanged, MIT
-(`SE2Vesper/tools/SE2Core-LICENSE.txt`); Harmony is MIT (`SE2Vesper/tools/0Harmony-LICENSE.txt`). Space Engineers 2
-is a trademark of Keen Software House; this is a fan-made prototype, not an official one.
+(`SE2Vesper/tools/SE2Core-LICENSE.txt`); Harmony is MIT (`SE2Vesper/tools/0Harmony-LICENSE.txt`). NAudio,
+sherpa-onnx, ONNX Runtime and the speech models she downloads are listed with their licences in
+`package/THIRD-PARTY-NOTICES.txt` (shipped in the zip). Space Engineers 2 is a trademark of Keen Software House;
+this is a fan-made prototype, not an official one.

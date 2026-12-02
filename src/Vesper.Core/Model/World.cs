@@ -6,7 +6,7 @@ using Vesper.Core.Vrb;
 
 namespace Vesper.Core.Model;
 
-// Ships in Space Engineers 2 world saves (Python: world.py).
+// Ships in Space Engineers 2 world saves.
 //
 // A world is a folder (the game calls it a container) in %APPDATA%/SpaceEngineers2/AppData/SaveGames/<folder>/:
 //
@@ -26,12 +26,11 @@ namespace Vesper.Core.Model;
 // A ship is a main grid plus the grids mechanically attached to it (rotor, hinge and piston heads). Grids docked with
 // connectors or locked with landing gear are separate ships.
 
-/// <summary>Is it safe to write a world (Python: <c>game.running.GameCheck</c>, the fields world.py reads).</summary>
+/// <summary>Is it safe to write a world: what the world model needs from <see cref="Game.Running"/>.</summary>
 public readonly record struct WorldCheck(bool Ok, string Message);
 
 /// <summary>
-/// How the model asks whether Space Engineers 2 has a world loaded (Python: <c>check_world_not_loaded</c> and
-/// <c>describe_game</c> in game/running.py): <see cref="Game.Running"/> answers; tests stand in.
+/// How the model asks whether Space Engineers 2 has a world loaded: <see cref="Game.Running"/> answers; tests stand in.
 /// </summary>
 public static class GameGuard
 {
@@ -58,7 +57,7 @@ public sealed class SaveVersion(string kind, string folder, string? rel, long? t
     /// <summary>SaveGameCreationTimeInTicks (UTC).</summary>
     public long? Ticks { get; } = ticks;
 
-    /// <summary>The save time in local time (Python: <c>saved_at</c>, microseconds like a datetime).</summary>
+    /// <summary>The save time in local time (<c>saved_at</c>, to the microsecond).</summary>
     public DateTime? SavedAt => Ticks is { } t && t != 0
         ? new DateTime(TicksEpoch.Ticks + t / 10 * 10, DateTimeKind.Utc).ToLocalTime()
         : null;
@@ -289,7 +288,7 @@ public sealed class WorldShip : Blueprint
     private const string SaveFile = SaveVersion.SaveFile;
 }
 
-/// <summary>world.py's functions: listing worlds, ship discovery, backups and restore, and opening targets
+/// <summary>World saves: listing worlds, ship discovery, backups and restore, and opening targets
 /// ("&lt;blueprint&gt;" or "&lt;world&gt;/&lt;ship&gt;").</summary>
 public static class Worlds
 {
@@ -349,7 +348,7 @@ public static class Worlds
         }
     }
 
-    /// <summary>name, folder, path, loads, saved_at of every world (Python: <c>list_worlds</c>).</summary>
+    /// <summary>name, folder, path, loads, saved_at of every world.</summary>
     public static List<JsonDict> ListWorlds(string? folder = null)
     {
         var root = PyPath.Norm(folder ?? Paths.SavesDir());
@@ -564,7 +563,7 @@ public static class Worlds
 
     public sealed record ShipsResult(SaveVersion Version, string Why, Document Doc, (long, long) Stat, List<Ship> Ships);
 
-    /// <summary>Reads a world's save and finds its ships (Python: <c>world_ships</c>).</summary>
+    /// <summary>Reads a world's save and finds its ships.</summary>
     public static ShipsResult WorldShips(World world, Catalog? catalog = null, SaveVersion? version = null)
     {
         var load = world.Load(version);

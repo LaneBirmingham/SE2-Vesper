@@ -1,21 +1,22 @@
 using System.Collections;
 using System.Numerics;
 
-// Vesper.Core.Vrb: the VR3B archive (*.vrb) of Space Engineers 2, ported from se2_vesper/vrb.
+// Vesper.Core.Vrb: the VR3B archive (*.vrb) of Space Engineers 2.
 //
-//   Archive        the container: header, checksums, compressed sections (archive.py)
-//   TypeModel      the archive's own type table: names and schemas (typemodel.py)
-//   Decoder/Encoder  chunk payload <-> value tree, byte exact (codec.py)
-//   JsonView       value tree <-> the lossless JSON of `vesper vrb dump` (jsonview.py)
-//   Document       load/decode/encode a whole archive (document.py)
+//   Archive        the container: header, checksums, compressed sections (Archive.cs)
+//   TypeModel      the archive's own type table: names and schemas (TypeModel.cs)
+//   Decoder/Encoder  chunk payload <-> value tree, byte exact (Codec.cs)
+//   JsonView       value tree <-> the lossless JSON of `vesper vrb dump` (JsonView.cs)
+//   Document       load/decode/encode a whole archive (Document.cs)
 //
-// Value tree: how a decoded value looks, Python type -> C# type (the CLR type is exact, so the width of every number
+// Value tree: how a decoded value looks, kind (its Python-style name, as in the JSON view) -> C# type (the CLR type
+// is exact, so the width of every number
 // survives a round trip; the encoder still accepts any number that fits, like struct.pack does):
 //
 //   composite (Obj, a dict)            -> Obj : IDictionary<string, object?>, in insertion order; .Type,
 //                                         .ObjectId, .Pad. Absent optional members are missing keys. The encoder
 //                                         also takes any IDictionary<string, object?> where a struct is expected
-//                                         (blueprint.py writes plain dicts for value-type members).
+//                                         (the blueprint model writes plain dicts for value-type members).
 //   list / set (list)                  -> List<object?>
 //   list with an object id (Lst)       -> Lst : List<object?>; .ObjectId
 //   byte collection (bytes)            -> byte[]
@@ -28,7 +29,7 @@ using System.Numerics;
 //   Boolean (bool)                     -> bool
 //   SByte/Byte/Int16/UInt16/Int32/UInt32/Int64/UInt64 (int) -> sbyte/byte/short/ushort/int/uint/long/ulong
 //   TimeSpan (int, ticks)              -> long
-//   Single (float)                     -> float  (Python widens it to a double; JsonView does too)
+//   Single (float)                     -> float  (JsonView widens it to a double)
 //   Double (float)                     -> double
 //   Char (str of length 1)             -> char
 //   String, DateTime (str)             -> string

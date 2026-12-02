@@ -7,7 +7,7 @@ namespace Vesper.Companion.Hud;
 public sealed record TranscriptLine(string Who, string Text);
 
 /// <summary>
-/// What the in-game HUD shows (Python: <c>hud.HudState</c>). The plugin only draws: the state lives here and goes
+/// What the in-game HUD shows. The plugin only draws: the state lives here and goes
 /// out whole with <c>hud.set</c>. <c>expanded</c> follows push-to-talk, replies, job changes and the pin key, and
 /// falls back to a small indicator <c>hud_linger_s</c> after the last activity. Touched only on her loop thread.
 /// </summary>

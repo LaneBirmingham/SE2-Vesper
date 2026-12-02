@@ -52,15 +52,15 @@ lists `Root.Sides[]`: `SrcSide` (GUID of an `.armside`), `SrcPlace` (position, `
 `.armblock` (`Light/`, `Heavy/` subfolders) should reference it; confirm which member.
 
 **Materials**: `PBRMaterialDefinitionObjectBuilder` `.def` with `ColorMetalTexture`, `NormalRoughnessTexture`,
-`ExtensionsTexture` GUIDs. Textures are `.dds`, mostly BC7 sRGB (DXGI 99); Pillow decodes them. Many blocks have a
-`Materials/LastLOD/` material: a small (128x128) baked atlas of the whole block, the cheapest way to get a textured
+`ExtensionsTexture` GUIDs. Textures are `.dds`, mostly BC7 sRGB (DXGI 99), read by a BC7 decoder (or the GPU, in
+the viewer). Many blocks have a `Materials/LastLOD/` material: a small (128x128) baked atlas of the whole block, the cheapest way to get a textured
 look. Full detail uses shared tiling materials under `BlockMaterials/` plus the paint color.
 
 **Paint**: each block's `CubeBlockObjectBuilder.Color.Values` (XYZW), probably HSV like SE1's `ColorMaskHSV`;
 confirm in the game code before converting to RGB.
 
-**Placement**: block position and orientation already come from the blueprint model (`blueprint.py`,
-`catalog.local_to_grid`, `quat_rotate`). Subgrids (rotor/hinge/piston heads) have their own transforms.
+**Placement**: block position and orientation already come from the blueprint model (`Model/Blueprint.cs`,
+`Catalog.LocalToGrid`, `Catalog.QuatRotate`). Subgrids (rotor/hinge/piston heads) have their own transforms.
 
 ## To confirm in the game code (ilspycmd)
 
@@ -71,7 +71,7 @@ confirm in the game code before converting to RGB.
 
 ## Plan
 
-1. **Export**: `se2_vesper/view/` builds a glTF 2.0 binary (`.glb`) with one mesh per block model (LOD0 or LOD1),
+1. **Export**: `src/Vesper.Core/View/` builds a glTF 2.0 binary (`.glb`) with one mesh per block model (LOD0 or LOD1),
    instanced per block, flat paint colors, per-block extras (entity id, ref, name, groups). Armor at first as boxes
    from the catalog's `cell_groups`. Cache converted models per game version, like the catalog.
 2. **Viewer**: a static three.js page (local file, no server) that loads the `.glb` plus a JSON sidecar with vesper

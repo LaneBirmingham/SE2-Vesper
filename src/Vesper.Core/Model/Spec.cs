@@ -5,7 +5,7 @@ using Vesper.Core.Vrb;
 
 namespace Vesper.Core.Model;
 
-/// <summary>What an applied spec did (Python: <c>spec.Report</c>).</summary>
+/// <summary>What an applied spec did.</summary>
 public sealed class SpecReport
 {
     public List<string> Changes { get; } = [];
@@ -19,13 +19,13 @@ public sealed class SpecReport
 }
 
 /// <summary>
-/// Declarative blueprint edits ("setup specs") and an automatic setup suggester (Python: spec.py). Every CLI edit
+/// Declarative blueprint edits ("setup specs") and an automatic setup suggester. Every CLI edit
 /// command builds a spec and calls <see cref="ApplySpec"/>. Specs are JSON as <see cref="PyJson.Loads"/> gives it; see
 /// <see cref="Help"/> for the format.
 /// </summary>
 public static class Spec
 {
-    /// <summary>The spec format, as <c>vesper spec-help</c> prints it (Python: the module docstring).</summary>
+    /// <summary>The spec format, as <c>vesper spec-help</c> prints it.</summary>
     public static readonly string Help = """
         Declarative blueprint edits ("setup specs") and an automatic setup suggester.
 
@@ -73,7 +73,8 @@ public static class Spec
 
     private static bool IsDefaultRef(object? r) => r is null || (r is string s && (s.Length == 0 || s == "main"));
 
-    /// <summary>A selector from a JSON value: falsy means every block (as in Python), anything else must be text.</summary>
+    /// <summary>A selector from a JSON value: falsy (null, "", 0, false, empty) means every block, anything else must
+    /// be text.</summary>
     private static string? Query(object? v) => Py.Truthy(v) ? Py.AsStr(v) : null;
 
     public static Grid DefaultGrid(Blueprint bp) => bp.MainController() is { } mc ? mc.Grid : bp.GetGrid();
@@ -227,7 +228,7 @@ public static class Spec
         ? v is IList l ? l.Cast<object?>() : throw new PyTypeError($"'{Py.TypeName(v)}' entries must be a list")
         : [];
 
-    /// <summary>Applies a spec to the blueprint in memory (Python: <c>apply_spec</c>); <see cref="Blueprint.Save"/>
+    /// <summary>Applies a spec to the blueprint in memory; <see cref="Blueprint.Save"/>
     /// writes it.</summary>
     public static SpecReport ApplySpec(Blueprint bp, IDictionary<string, object?> spec)
     {
@@ -487,8 +488,8 @@ public static class Spec
     }
 
     /// <summary>
-    /// A starting-point setup: family groups (thrusters split by push direction) and a main cockpit toolbar (Python:
-    /// <c>suggest_spec</c>). Blocks already in a group are left alone unless <paramref name="includeGrouped"/>. Only empty
+    /// A starting-point setup: family groups (thrusters split by push direction) and a main cockpit toolbar. Blocks
+    /// already in a group are left alone unless <paramref name="includeGrouped"/>. Only empty
     /// toolbar slots are used.
     /// </summary>
     public static JsonDict SuggestSpec(Blueprint bp, object? gridRef = null, bool includeGrouped = false)

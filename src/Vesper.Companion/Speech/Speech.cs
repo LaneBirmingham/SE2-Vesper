@@ -1,7 +1,7 @@
 namespace Vesper.Companion.Speech;
 
 // The contract between the companion (Vesper.Companion, plain logic) and the speech engines (Vesper.Voice: NAudio,
-// sherpa-onnx). The companion only sees these; tests use fakes. Python reference: src/se2_vesper/companion/voice.py.
+// sherpa-onnx). The companion only sees these; tests use fakes.
 // Change these only together with both sides (docs/csharp-port.md).
 
 /// <summary>Where a model is on its way to ready, for the HUD and the settings page.</summary>
@@ -74,8 +74,8 @@ public interface ISpeaker : IDisposable
     /// <summary>Speaking speed as the settings write it ("+8%", -50%..+100%), from the next sentence on.</summary>
     void SetRate(string rate);
 
-    /// <summary>Queues one sentence (or the first clause of a reply). Text is cleaned for speech here
-    /// (Python: <c>speakable</c>); nothing speakable is a no-op.</summary>
+    /// <summary>Queues one sentence (or the first clause of a reply). Text is cleaned for speech here; nothing
+    /// speakable is a no-op.</summary>
     void Say(string text);
 
     /// <summary>Drops everything queued, synthesizing and playing.</summary>

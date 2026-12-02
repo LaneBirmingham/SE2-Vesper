@@ -5,7 +5,7 @@ namespace Vesper.Companion.Hud;
 
 /// <summary>
 /// Sends the HUD to the game (<c>hud.set</c>) on its own task, so a busy or closed game never holds up the
-/// conversation (Python: <c>hud.HudLink</c>): whenever it changes, at most 20 times a second, and once a second as a
+/// conversation: whenever it changes, at most 20 times a second, and once a second as a
 /// heartbeat (the plugin drops the HUD 6 s after the companion stops).
 /// </summary>
 public sealed class HudLink

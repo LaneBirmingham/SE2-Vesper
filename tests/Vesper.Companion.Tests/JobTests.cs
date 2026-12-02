@@ -18,34 +18,35 @@ public class JobTests
     [Fact]
     public void Job_activity_lines()
     {
-        Assert.Equal("vesper mission check", JobEvents.ShortCommand("cd /e/x && uv run vesper mission check C:/tmp/a.json"));
-        Assert.Equal("vesper live grid", JobEvents.ShortCommand("uv run vesper --json live grid \"Red Ship\" | head"));
+        Assert.Equal("vesper mission check", JobEvents.ShortCommand("cd /e/x && vesper mission check C:/tmp/a.json"));
+        Assert.Equal("vesper live grid", JobEvents.ShortCommand("vesper --json live grid \"Red Ship\" | head"));
+        Assert.Equal("vesper link status", JobEvents.ShortCommand("\"C:/My Games/SE2Vesper/vesper.exe\" link status"));
+        Assert.Equal("vesper info Bullfrog", JobEvents.ShortCommand("./vesper.cmd info Bullfrog"));
         var ev = JsonNode.Parse("""
             {"type": "assistant", "message": {"content": [
                 {"type": "text", "text": "Let me check."},
-                {"type": "tool_use", "name": "Bash", "input": {"command": "uv run vesper holo status"}}]}}
+                {"type": "tool_use", "name": "Bash", "input": {"command": "C:/Games/SE2Vesper/vesper.exe holo status"}}]}}
             """);
         Assert.Equal("vesper holo status", JobEvents.Describe(ev));
         Assert.Null(JobEvents.Describe(JsonNode.Parse("""{"type": "user"}""")));
         Assert.Equal("read spec.json", JobEvents.Describe(JsonNode.Parse(
             """{"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Read", "input": {"file_path": "C:\\x\\spec.json"}}]}}""")));
         var job = new Job(1, "L", "T", situation: "X");
-        var brief = WorkerBrief.Format(job, "S", "uv run vesper");
+        var brief = WorkerBrief.Format(job, "S", "vesper");
         Assert.DoesNotContain("{", brief.Split("Job:")[1]);
     }
 
     [Fact]
-    public void The_brief_is_pythons_with_the_cli_it_is_given()
+    public void The_brief_names_the_cli_it_is_given()
     {
         var job = new Job(2, "Ram Run", "fly into the rock at full speed", "Red Ship", "ship 'Red Ship' ...");
-        var py = WorkerBrief.Format(job, "C:/data/jobs", "uv run vesper");
-        Assert.Contains("`uv run vesper ...` CLI (live game", py);
-        Assert.Contains("Write tool to C:/data/jobs/<name>.json, run\n  `uv run vesper mission check <file>`", py);
-        Assert.Contains("Job: Ram Run (ship: Red Ship)\nfly into the rock at full speed\n", py);
-        Assert.Contains("{\"ahead\": m, \"right\": m, \"up\": m}", py); // Python's {{ }} are plain braces
+        var brief = WorkerBrief.Format(job, "C:/data/jobs", "vesper-dev");
+        Assert.Contains("`vesper-dev ...` CLI (live game", brief);
+        Assert.Contains("Write tool to C:/data/jobs/<name>.json, run\n  `vesper-dev mission check <file>`", brief);
+        Assert.Contains("Job: Ram Run (ship: Red Ship)\nfly into the rock at full speed\n", brief);
+        Assert.Contains("{\"ahead\": m, \"right\": m, \"up\": m}", brief); // the template's {{ }} are plain braces
         var exe = WorkerBrief.Format(job, "C:/data/jobs", "vesper");
         Assert.Contains("`vesper mission check <file>`", exe);
-        Assert.DoesNotContain("uv run", exe);
     }
 
     [Fact]

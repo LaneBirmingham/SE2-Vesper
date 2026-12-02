@@ -7,7 +7,7 @@ using static Vesper.Cli.Tests.CliRunner;
 
 namespace Vesper.Cli.Tests;
 
-/// <summary>Skipped without a Space Engineers 2 install (the Python tests' <c>catalog</c> fixture skips too).</summary>
+/// <summary>Skipped without a Space Engineers 2 install (the block catalog is built from its data).</summary>
 public sealed class CatalogFactAttribute : FactAttribute
 {
     static readonly Lazy<string?> Missing = new(() =>
@@ -29,8 +29,7 @@ public sealed class CatalogFactAttribute : FactAttribute
     }
 }
 
-/// <summary>The blueprint and world commands end to end, on copies of the fixture blueprints (Python: the CLI tests
-/// of tests/test_spec_cli.py and tests/test_world.py).</summary>
+/// <summary>The blueprint and world commands end to end, on copies of the fixture blueprints.</summary>
 [Collection("env")]
 public sealed class BlueprintCliTests : IDisposable
 {
@@ -75,7 +74,7 @@ public sealed class BlueprintCliTests : IDisposable
         return v;
     }
 
-    /// <summary>conftest.make_world: a world save holding a fixture blueprint's bundle.</summary>
+    /// <summary>A world save holding a fixture blueprint's bundle.</summary>
     string MakeWorld(string name = "Test World", string source = "Bullfrog SG-31 Grinder")
     {
         var world = Path.Combine(_data, "AppData", "SaveGames", name);

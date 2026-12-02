@@ -1,8 +1,9 @@
 <Project>
   <!--
-    Shared settings for the C# Vesper (src/Vesper.*, tests/Vesper.*). See docs/csharp-port.md.
+    Shared settings for Vesper's libraries and vesper.exe (src/Vesper.*) and their tests (tests/Vesper.*).
     net9.0 like the plugin (the game runs on .NET 9), so the plugin can reference every library here.
   -->
+  <Import Project="..\version.props" />
   <PropertyGroup>
     <TargetFramework>net9.0</TargetFramework>
     <LangVersion>latest</LangVersion>
@@ -10,8 +11,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Deterministic>true</Deterministic>
     <InvariantGlobalization>true</InvariantGlobalization>
-    <!-- One version for the whole system (package.ps1 passes it). -->
-    <Version Condition="'$(Version)' == ''">0.3.0</Version>
     <Authors>Lane Birmingham</Authors>
     <Product>SE2 Vesper</Product>
     <PathMap>$(MSBuildProjectDirectory)=/_/$(MSBuildProjectName)</PathMap>

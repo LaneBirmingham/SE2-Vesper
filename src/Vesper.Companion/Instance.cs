@@ -9,7 +9,7 @@ namespace Vesper.Companion;
 public sealed class AlreadyRunningException(string message) : Exception(message);
 
 /// <summary>
-/// One companion at a time (Python: <c>instance.py</c>): <c>companion.pid</c> in the data dir holds the running one's
+/// One companion at a time: <c>companion.pid</c> in the data dir holds the running one's
 /// pid. The launcher reads the same file to show whether Vesper is up. In the game the pid is the game's.
 /// </summary>
 public sealed class CompanionInstance : IDisposable

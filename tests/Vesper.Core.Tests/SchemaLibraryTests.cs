@@ -11,11 +11,11 @@ public class SchemaLibraryTests
     public void ShippedTableIsTheEmbeddedResource()
     {
         var shipped = SchemaLibrary.Shipped();
-        Assert.Equal(153, shipped.Schemas.Count); // data/schema_library.json says so
+        Assert.Equal(153, shipped.Schemas.Count); // Data/schema_library.json says so
         Assert.NotNull(shipped.FindSchema(Tile));
         if (TestPaths.RepoRoot is { } repo)
         {
-            var file = File.ReadAllBytes(Path.Combine(repo, "src", "se2_vesper", "data", "schema_library.typetable"));
+            var file = File.ReadAllBytes(Path.Combine(repo, "src", "Vesper.Core", "Data", "schema_library.typetable"));
             Assert.Equal(file, shipped.Serialize());
         }
     }

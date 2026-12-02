@@ -1,6 +1,6 @@
 namespace Vesper.Core.Vrb;
 
-/// <summary>A whole VR3B archive as a decoded value tree (Python: se2_vesper/vrb/document.py).</summary>
+/// <summary>A whole VR3B archive as a decoded value tree.</summary>
 public sealed class Document(TypeModel model, object? root, int rootType, List<Bundle> bundles, RawArchive raw,
     Dictionary<string, object?>? extraChunks = null)
 {
@@ -74,7 +74,7 @@ public sealed class Document(TypeModel model, object? root, int rootType, List<B
         }
     }
 
-    /// <summary>Decodes archive bytes (Python: <c>decode</c>). Checksums are verified.</summary>
+    /// <summary>Decodes archive bytes. Checksums are verified.</summary>
     public static Document Decode(byte[] data, bool decodeChunks = true)
     {
         var raw = Archive.Read(data);
@@ -89,6 +89,6 @@ public sealed class Document(TypeModel model, object? root, int rootType, List<B
         return new Document(model, root, raw.Main.RootType, [.. raw.Bundles], raw, extra);
     }
 
-    /// <summary>Reads and decodes a .vrb file (Python: <c>load</c>).</summary>
+    /// <summary>Reads and decodes a .vrb file.</summary>
     public static Document Load(string path) => Decode(File.ReadAllBytes(path));
 }

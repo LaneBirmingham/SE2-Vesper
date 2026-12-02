@@ -9,16 +9,16 @@ namespace Vesper.Companion.Jobs;
 
 /// <summary>How background jobs reach the vesper CLI.</summary>
 /// <param name="Workspace">Where the job's agent runs: a folder holding AGENTS.md and the se2-vesper skill (the
-/// repo, or the release's companion folder).</param>
-/// <param name="Command">How the brief tells the agent to run the CLI: <c>vesper</c>, or <c>uv run vesper</c> in a
-/// Python checkout. Bash with it is allowed without asking.</param>
+/// repo, or the release zip's workspace folder).</param>
+/// <param name="Command">How the brief tells the agent to run the CLI (<c>vesper</c>, or the name of the file
+/// <c>vesper_cli</c> names). Bash with it is allowed without asking.</param>
 /// <param name="PathDir">A folder put first on the job's PATH (where vesper.exe is), or null.</param>
 /// <param name="Unavailable">Why jobs cannot run here (no workspace, no CLI), or null: she says so instead of
 /// starting one (<see cref="JobSetup.Resolve"/>).</param>
 public sealed record JobCli(string Workspace, string Command = "vesper", string? PathDir = null, string? Unavailable = null);
 
 /// <summary>
-/// Background jobs (Python: <c>jobs.JobManager</c>): <c>claude -p</c> with <c>--output-format stream-json</c>, kept
+/// Background jobs: <c>claude -p</c> with <c>--output-format stream-json</c>, kept
 /// lean so they start in seconds (only the tools a job needs, no MCP servers, project settings only, no saved
 /// session). The brief goes in on stdin; each job's stream is kept in <c>jobs/</c>. Everything here runs on her loop.
 /// </summary>
@@ -164,7 +164,7 @@ public sealed class JobManager
                 psi.Environment["PATH"] = dir + Path.PathSeparator + (psi.Environment.TryGetValue("PATH", out var path) ? path : "");
             var proc = _children.Start(psi);
             job.Proc = proc;
-            // the agent's errors go into the transcript too (Python merged them into its stream)
+            // the agent's errors go into the transcript too
             var stderr = System.Threading.Tasks.Task.Run(async () =>
             {
                 try
@@ -193,7 +193,7 @@ public sealed class JobManager
                 job.State = "failed";
                 job.Activity = "timed out";
                 job.Report = $"it ran past {_cfg.JobTimeoutS} s";
-                await ChildProcesses.KillTreeAsync(proc); // the whole tree: Python killed only the agent's launcher
+                await ChildProcesses.KillTreeAsync(proc); // the whole tree, not just the agent's launcher
             }
             if (!timedOut)
             {
@@ -271,13 +271,13 @@ public sealed class JobManager
     }
 }
 
-/// <summary>The background worker's brief (Python: <c>jobs.WORKER_BRIEF</c>, filled as <c>JobManager.prompt</c> did).</summary>
+/// <summary>The background worker's brief: <c>Prompts.WorkerBriefTemplate</c> filled in.</summary>
 public static class WorkerBrief
 {
     static readonly Regex Field = new(@"\{(scratch|age|situation|mission_doc|label|ship_line|task|cli)\}");
 
     /// <param name="scratch">The jobs folder, with forward slashes.</param>
-    /// <param name="cli">How the agent runs the CLI ("vesper", "uv run vesper").</param>
+    /// <param name="cli">How the agent runs the CLI ("vesper").</param>
     public static string Format(Job job, string scratch, string cli)
     {
         var values = new Dictionary<string, string>

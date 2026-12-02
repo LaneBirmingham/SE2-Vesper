@@ -9,7 +9,7 @@ namespace Vesper.Voice;
 /// <para>
 /// Why this exists: sherpa-onnx 2.x dropped espeak-ng, and its own Kokoro frontend only looks words up in the
 /// lexicon and silently skips everything else: numbers, and plain words the lexicon lacks ("kilometers", "minutes",
-/// "degrees", "Vesper's"). The Python version spoke those through espeak. Here, as misaki (Kokoro's own G2P) does:
+/// "degrees", "Vesper's"). Earlier versions spoke those through espeak. Here, as misaki (Kokoro's own G2P) does:
 /// numbers and units become words, unknown words try the lexicon with misaki's suffix rules (-s, -ed, -ing), then
 /// two known halves (compounds), then letters (acronyms), and last a few spelling rules. The phonemes go to sherpa
 /// as codepoints, so its lexicon path is not used at all.

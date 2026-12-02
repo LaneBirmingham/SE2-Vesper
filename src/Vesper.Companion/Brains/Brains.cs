@@ -2,7 +2,7 @@ using Vesper.Companion.Processes;
 
 namespace Vesper.Companion.Brains;
 
-/// <summary>Picking her chat backend from the settings (Python: <c>brain.make_brain</c>, <c>claude_brain.find_claude</c>).</summary>
+/// <summary>Picking her chat backend from the settings.</summary>
 public static class BrainFactory
 {
     /// <summary>The Claude Code executable: on PATH (the jobs' agent when it is a Claude Code), else where its native

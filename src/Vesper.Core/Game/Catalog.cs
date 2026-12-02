@@ -10,7 +10,7 @@ using Vesper.Core.Vrb;
 
 namespace Vesper.Core.Game;
 
-// Block catalog built from the game's own content files (Python: game/catalog.py).
+// Block catalog built from the game's own content files.
 //
 // Sources (all inside GameData/Vanilla/Content of the install):
 //
@@ -20,8 +20,8 @@ namespace Vesper.Core.Game;
 //   MainMenuData/Texts/<lang>/*.loc-texts  localization tables
 //
 // The resolved catalog is cached as JSON in Paths.CacheDir() and rebuilt when the game files change (keyed on the
-// size/mtime of definitionsets.vrb and contentcache.vrb). The C# build writes the same bytes as the Python one under
-// the same file name, so both versions share one cache.
+// size/mtime of definitionsets.vrb and contentcache.vrb). It writes the same bytes under the same file name as earlier
+// versions, so a cache they built stays valid.
 
 public sealed class BlockType
 {
@@ -195,7 +195,7 @@ public sealed class Catalog
     // ---------------------------------------------------------------------------------------------
 
     /// <summary>The cache key: the content folder's real path, the format and the two generated files' size and time
-    /// (Python: <c>_fingerprint</c>, the same hash).</summary>
+    /// (the hash earlier versions used, so their cache stays valid).</summary>
     public static string Fingerprint(string content)
     {
         using var h = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
@@ -256,7 +256,7 @@ public sealed class Catalog
     private static extern uint GetFinalPathNameByHandleW(Microsoft.Win32.SafeHandles.SafeFileHandle file, [Out] char[] path,
         uint size, uint flags);
 
-    /// <summary>The catalog of the game install, from the cache or built (Python: <c>load_catalog</c>). Throws
+    /// <summary>The catalog of the game install, from the cache or built. Throws
     /// <see cref="NotFoundException"/> or <see cref="FileNotFoundException"/> without a game install.</summary>
     public static Catalog Load(string? install = null, bool rebuild = false, Action<string>? log = null)
     {
@@ -271,8 +271,8 @@ public sealed class Catalog
         return new Catalog(data, content);
     }
 
-    /// <summary>The catalog data of a content folder, as Python's <c>build_catalog</c> makes it (same keys, order
-    /// and values, so <c>json.dumps</c> of it gives the same bytes).</summary>
+    /// <summary>The catalog data of a content folder (keys, order and values fixed, so its JSON is the same bytes
+    /// every time and matches the cache earlier versions wrote).</summary>
     public static JsonDict Build(string content)
     {
         var defs = new Definitions(content);
@@ -433,7 +433,7 @@ public sealed class Catalog
         }
     }
 
-    /// <summary>Every .def file of the content folder and the definition set index (Python: <c>_Definitions</c>).</summary>
+    /// <summary>Every .def file of the content folder and the definition set index.</summary>
     private sealed class Definitions
     {
         /// <summary>guid -> (content-relative path, $Type, $Value), in Python's rglob order.</summary>
@@ -479,7 +479,7 @@ public sealed class Catalog
             _resolved[g] = new JsonDict(); // cycle guard
             var baseValue = Resolved(_base.GetValueOrDefault(g));
             var merged = Merge(baseValue, f.Value);
-            // Python keeps whatever _merge gives; a definition value is always a dict
+            // a definition value is always a dict
             var result = merged as JsonDict ?? new JsonDict();
             _resolved[g] = result;
             return result;
@@ -653,8 +653,8 @@ internal sealed class PyKeyComparer : IEqualityComparer<object>
     };
 }
 
-/// <summary>Geometry helpers mirroring CubeGridCoords / IntegerOrientation / BoundingBoxI (Python: the bottom of
-/// game/catalog.py). The arithmetic follows Python's order of operations, so results are bit for bit the same.</summary>
+/// <summary>Geometry helpers mirroring CubeGridCoords / IntegerOrientation / BoundingBoxI. The arithmetic keeps a fixed
+/// order of operations (the one earlier versions used), so results and the cached catalog are bit for bit the same.</summary>
 public static class Geometry
 {
     public const double CellSize = 0.25;

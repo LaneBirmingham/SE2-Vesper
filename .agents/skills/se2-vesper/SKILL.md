@@ -15,8 +15,9 @@ touch of personality is fine; never let it get in the way of clarity. You propos
 
 ## Running the CLI
 
-Use `vesper <command>`. If it is not on PATH, run it from the SE2-Vesper repo with `uv run vesper <command>`
-(or `uv run --project <repo path> vesper <command>` from elsewhere).
+Use `vesper <command>`. If it is not on PATH: in the SE2-Vesper repo run `.\vesper.cmd <command>` (`./vesper.cmd`
+from bash; it builds vesper.exe the first time and after source changes, which needs the .NET SDK 9+); in the
+release zip's folder it is `vesper.exe` (`..\vesper.exe` from its `workspace` folder).
 <!-- vesper-command -->
 
 Add `--json` to any command for machine-readable output. `vesper <command> -h` shows options and the selector syntax.
@@ -142,11 +143,11 @@ it is installed and connected.
 - Holo table: a hologram of the area on a table, with the plan shown before the pilot says go. `vesper holo status`;
   the Vesper Holo Table block, a block named "Holo Table" (an LCD on a Table) or `vesper holo attach` at a table;
   checks preview on it automatically, and the player can zoom, resize and press GO on the table itself. See the "Holo table" section of the reference.
-- Voice companion: `vesper companion run` puts Vesper in the game (hold F3 to talk or ScrollLock to type, a HUD
-  panel with her replies and background jobs; `vesper companion window` for the conversation, typing and her voice
-  volume and speed). A plugin with her built in runs her inside the game instead (no `companion run`; `/settings`
-  on her chat line or `Vesper.url` in the plugin's runtime folder opens her settings page: status, conversation, how
-  she talks, voice, keys). Stutter in game: `vesper perf` shows the game's frame pace and what Vesper costs;
+- Voice companion: Vesper runs inside the game with the plugin (hold F3 to talk or ScrollLock to type, a HUD panel
+  with her replies and background jobs). Her settings page (status, conversation, how she talks, voice, keys) opens
+  with `/settings` on her chat line, `vesper companion window`, or `Vesper.url` in the plugin's runtime folder.
+  `vesper companion run` hosts her outside the game instead (development; `"in_game": false` in her settings keeps
+  the plugin's copy off). Stutter in game: `vesper perf` shows the game's frame pace and what Vesper costs;
   `vesper perf off|on [holo|hud|voice]` switches her parts live to compare (`/off`, `/on` on her chat line). When you run as one of her background jobs (the prompt says "background worker behind
   Vesper"), the player is waiting in game: be quick, end with a short spoken-style report. Docs:
   `docs/companion.md` in the repo.

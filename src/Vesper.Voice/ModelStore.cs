@@ -62,7 +62,7 @@ internal sealed class ModelStore
 
     public string Root { get; }
 
-    /// <summary>%LOCALAPPDATA%\se2-vesper\models (the Python version's folder too), or SE2_VESPER_MODELS.</summary>
+    /// <summary>%LOCALAPPDATA%\se2-vesper\models (the folder earlier versions used too), or SE2_VESPER_MODELS.</summary>
     public static string DefaultRoot()
     {
         var env = Environment.GetEnvironmentVariable("SE2_VESPER_MODELS");

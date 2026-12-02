@@ -49,7 +49,7 @@ internal sealed class ParakeetTranscriber : ITranscriber
 
     public string Transcribe(float[] samples)
     {
-        // voice.py: a tap of the key, or silence, is nothing (Parakeet would hallucinate a word or two)
+        // a tap of the key, or silence, is nothing (Parakeet would hallucinate a word or two)
         if (samples.Length < Rate * 0.25 || MaxAbs(samples) < 0.01f)
             return "";
         lock (_lock)

@@ -8,7 +8,7 @@ namespace Vesper.Companion.Brains;
 
 /// <summary>
 /// A minimal MCP server for her tools (Streamable HTTP, JSON responses, tools only) on 127.0.0.1, with a per-session
-/// bearer token (Python: <c>claude_brain.ToolServer</c>). The Claude Code chat session calls her tools here, so a
+/// bearer token. The Claude Code chat session calls her tools here, so a
 /// tool call runs in this process, next to the jobs, the voice and the HUD.
 /// </summary>
 public sealed class ToolServer : IAsyncDisposable
@@ -33,7 +33,7 @@ public sealed class ToolServer : IAsyncDisposable
         _tryHttpListener = tryHttpListener;
     }
 
-    /// <summary>The bearer token a client needs (Python's <c>secrets.token_urlsafe(24)</c>).</summary>
+    /// <summary>The bearer token a client needs (24 random bytes as unpadded URL-safe base64).</summary>
     public string Token { get; } = Convert.ToBase64String(RandomNumberGenerator.GetBytes(24)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     public string Url { get; private set; } = "";

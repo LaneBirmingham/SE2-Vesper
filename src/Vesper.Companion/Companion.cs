@@ -67,7 +67,7 @@ public sealed class CompanionOptions
 }
 
 /// <summary>
-/// Vesper herself (Python: <c>app.Companion</c>): keys -> microphone -> speech to text -> her chat -> voice and HUD,
+/// Vesper herself: keys -> microphone -> speech to text -> her chat -> voice and HUD,
 /// and background jobs. A host creates her with <see cref="CompanionOptions"/> and calls <see cref="Start"/>, which
 /// returns at once: she runs on a thread of her own (<see cref="AsyncLoop"/>) and never on the caller's.
 /// <see cref="StopAsync"/> (or Dispose) shuts her down and ends every process she started.
@@ -729,7 +729,7 @@ public sealed class Companion : IAsyncDisposable, IDisposable
         return summary;
     }
 
-    /// <summary>Picks up the settings page (or the Python window): settings it saved, lines typed in it.</summary>
+    /// <summary>Picks up the settings page: settings it saved, lines typed in it.</summary>
     internal async Task WatchFilesAsync(CancellationToken ct)
     {
         var cp = Paths.ConfigFile;

@@ -29,8 +29,7 @@ public sealed class PipeLink : ILink, IDisposable
         var client = _idle.TryTake(out var c) ? c : _open();
         try
         {
-            // Python's companion waited as long as the plugin took; a little past the plugin's own 5 s answer
-            // limit keeps a stuck pipe from holding her up forever
+            // a little past the plugin's own 5 s answer limit: a stuck pipe never holds her up forever
             var parameters = (args ?? []).Select(kv => new KeyValuePair<string, object?>(kv.Key, kv.Value is null ? null : PyJson.Loads(kv.Value.ToJsonString())));
             var result = client.Call(method, parameters, timeout is { } t ? t + TimeSpan.FromSeconds(1) : null);
             if (_idle.Count < KeepIdle) _idle.Add(client);

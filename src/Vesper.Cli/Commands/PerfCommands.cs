@@ -11,7 +11,7 @@ namespace Vesper.Cli.Commands;
 
 /// <summary>
 /// <c>vesper perf</c>: is Vesper costing the game frames? Switch her parts off and on while the game runs, and watch
-/// (Python: perf.py; the parts and what the status shows are in <see cref="HelpTexts.PerfDoc"/>).
+/// (the parts and what the status shows are in <see cref="HelpTexts.PerfDoc"/>).
 /// </summary>
 public static class PerfCommands
 {
@@ -147,7 +147,7 @@ public static class PerfCommands
         return string.Join("\n", lines);
     }
 
-    // Python's + on JSON numbers: ints stay ints
+    // + on JSON numbers: ints stay ints
     static object? Add(object? a, object? b) => a is long x && b is long y ? (object)(x + y) : Py.AsDouble(a) + Py.AsDouble(b);
 
     static void Perf(ArgValues a, Cli cli)
@@ -172,7 +172,7 @@ public static class PerfCommands
             Console.CancelKeyPress += (_, e) =>
             {
                 e.Cancel = true;
-                Environment.Exit(0); // Ctrl+C stops watching, exit code 0 like Python's KeyboardInterrupt handler
+                Environment.Exit(0); // Ctrl+C stops watching, exit code 0
             };
             cli.Print("every 10 s, Ctrl+C to stop; switch parts in game with /off and /on (chat key)");
             var every = a.Float("every") ?? 10;

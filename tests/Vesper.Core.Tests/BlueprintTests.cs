@@ -4,7 +4,7 @@ using Vesper.Core.Vrb;
 
 namespace Vesper.Core.Tests;
 
-/// <summary>Blueprint model: grids, blocks, selectors, groups, toolbars, save/reload (Python: tests/test_blueprint.py).</summary>
+/// <summary>Blueprint model: grids, blocks, selectors, groups, toolbars, save/reload.</summary>
 [Collection("Model")]
 public class BlueprintTests : ModelTestBase
 {

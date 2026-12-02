@@ -2,8 +2,8 @@ using System.Text;
 
 namespace Vesper.Cli;
 
-// Widths count code points and lines are right-stripped as Python's str.ljust / str.rstrip do, so a name with an
-// emoji lines up as it does in the Python CLI.
+// Widths count code points and lines are right-stripped as Python's str.ljust / str.rstrip do: the table layout
+// agents and the skill were written against, a name with an emoji included.
 
 /// <summary><c>raise SystemExit(message)</c>: the message on stderr, exit code 1 (never JSON).</summary>
 public sealed class SystemExitError(string message, int code = 1) : Exception(message)
@@ -11,10 +11,10 @@ public sealed class SystemExitError(string message, int code = 1) : Exception(me
     public int Code { get; } = code;
 }
 
-/// <summary>A Python-style text table helper.</summary>
+/// <summary>Text tables as vesper prints them.</summary>
 public static class Tables
 {
-    /// <summary>cli.py's <c>_table</c>: header, a dashed rule, columns padded to the widest cell, lines right-stripped.</summary>
+    /// <summary>Header, a dashed rule, columns padded to the widest cell, lines right-stripped.</summary>
     public static string Cli(List<List<object?>> rows, string[]? header = null)
     {
         var r = rows.Select(x => x.Select(c => c is null ? "" : Py.Str(c)).ToList()).ToList();
@@ -27,7 +27,7 @@ public static class Tables
         return string.Join("\n", lines);
     }
 
-    /// <summary>link/commands.py's <c>_table</c>: header and rows, no rule.</summary>
+    /// <summary>Header and rows, no rule (the live and mission tables).</summary>
     public static string Link(List<List<object?>> rows, string[] header)
     {
         var cols = new List<List<string>> { header.ToList() };

@@ -7,7 +7,7 @@
 # Game folder: the retail Steam install - this machine's Game2Dir.local.props, else found through
 # Steam by tools\find-game.ps1 (then remembered in Game2Dir.local.props).
 # Vesper herself (voice, HUD updates, keys) runs inside the plugin; `no-companion` in the runtime folder keeps her
-# off (then `uv run vesper companion run` from the repo root runs the separate one).
+# off (then `vesper.cmd companion run` from the repo root runs her outside the game).
 param([switch]$NoBuild, [switch]$NoLaunch, [switch]$Release)
 $ErrorActionPreference = "Stop"
 

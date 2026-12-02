@@ -7,8 +7,8 @@ namespace Vesper.Cli.Args;
 
 // A port of the parts of Python 3.13's argparse the vesper command uses: the same parsing algorithm (the O/A pattern
 // matching, abbreviated long options, negative numbers, "--"), the same error messages and exit code 2, and the same
-// help and usage layout. Agents and the skill read this output, and they were written against the Python vesper, so
-// parse errors and help text stay character for character what argparse prints. Only what vesper needs is here: no
+// help and usage layout. Agents and the skill read this output and were written against it, so parse errors and
+// help text stay character for character what argparse prints. Only what vesper needs is here: no
 // mutually exclusive groups, argument groups, nargs=N, REMAINDER, fromfile or intermixed parsing.
 
 public enum Nargs { One, Optional, ZeroOrMore, OneOrMore, Parser, Zero }
@@ -22,7 +22,7 @@ public sealed record ArgType(string Name, Func<string, object> Convert)
     public static readonly ArgType Int = new("int", s => Py.ParseInt(s));
 }
 
-/// <summary>One argument (Python: <c>Action</c>).</summary>
+/// <summary>One argument.</summary>
 public class ArgAction
 {
     public required List<string> OptionStrings { get; init; }
@@ -40,7 +40,7 @@ public class ArgAction
     internal bool HelpSuppressed => Help == ArgParser.Suppress;
 }
 
-/// <summary>The subcommands of a parser (Python: <c>_SubParsersAction</c>).</summary>
+/// <summary>The subcommands of a parser.</summary>
 public sealed class SubParsers : ArgAction
 {
     internal string ProgPrefix = "";
@@ -63,7 +63,7 @@ public sealed class SubParsers : ArgAction
     }
 }
 
-/// <summary>A bad command line (Python: <c>ArgumentError</c>): "argument NAME: message".</summary>
+/// <summary>A bad command line: "argument NAME: message".</summary>
 public sealed class ArgumentError(ArgAction? action, string message) : Exception(message)
 {
     public string? ArgumentName { get; } = ArgParser.ActionName(action);

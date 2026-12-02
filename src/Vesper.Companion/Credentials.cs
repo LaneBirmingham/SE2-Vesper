@@ -19,7 +19,7 @@ public interface ICredentialStore
 
 /// <summary>
 /// The Windows Credential Manager, read and written exactly as Python's <c>keyring</c> (WinVaultKeyring) does, so
-/// keys stored by either version work in both: a generic credential whose target is the service name, holding the
+/// keys earlier versions stored keep working: a generic credential whose target is the service name, holding the
 /// user name and the secret as UTF-16. When a second user is stored for the same service, the first one moves to
 /// the target <c>{user}@{service}</c> (Windows keeps one credential per target, keyring works round that).
 /// </summary>
@@ -163,7 +163,7 @@ public sealed class WindowsCredentialStore(string service = Config.KeyringServic
     }
 }
 
-/// <summary>Her endpoint keys in the credential store (Python: <c>config.store_api_key</c>).</summary>
+/// <summary>Her endpoint keys in the credential store.</summary>
 public static class ApiKeys
 {
     /// <summary>Keeps the key of the endpoint at <paramref name="apiBase"/>, for that host only; an empty key removes

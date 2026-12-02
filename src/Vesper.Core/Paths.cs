@@ -4,7 +4,7 @@ using Microsoft.Win32;
 namespace Vesper.Core;
 
 /// <summary>
-/// Locating the Space Engineers 2 installation and user data folders (Python: <c>paths.py</c>).
+/// Locating the Space Engineers 2 installation and user data folders.
 /// Overrides (environment variables):
 /// <c>SE2_INSTALL_DIR</c> game install folder (contains Game2/ and GameData/);
 /// <c>SE2_DATA_DIR</c> user data folder (default %APPDATA%/SpaceEngineers2);
@@ -139,5 +139,5 @@ public static class Paths
     }
 }
 
-/// <summary>A game folder was not found (Python: <c>paths.NotFound</c>).</summary>
+/// <summary>A game folder was not found (<c>--json</c> errors name it <c>NotFound</c>).</summary>
 public sealed class NotFoundException(string message) : Exception(message);

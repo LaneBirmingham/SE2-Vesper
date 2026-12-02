@@ -4,8 +4,8 @@ using System.Text;
 namespace Vesper.Cli;
 
 /// <summary>
-/// Standard output and error as the Python vesper writes them: UTF-8 (a character that cannot be encoded becomes
-/// "?", Python's errors="replace"), every "\n" written as the platform's line end (Python's text mode), and nothing
+/// Standard output and error as agents expect them from vesper: UTF-8 (a character that cannot be encoded becomes
+/// "?", like Python's errors="replace"), every "\n" written as the platform's line end (text mode), and nothing
 /// held back (each write goes out at once, so a watch loop shows up live). A real console gets UTF-16 through
 /// WriteConsoleW, so names with accents show right whatever the console's code page.
 /// </summary>
@@ -71,7 +71,7 @@ internal sealed class StdWriter : TextWriter
             }
             catch (IOException)
             {
-                // the reader went away (a closed pipe): Python's print would raise; the command's result stands
+                // the reader went away (a closed pipe): the command's result stands
             }
         }
     }

@@ -6,7 +6,7 @@ namespace Vesper.Voice;
 /// Kokoro v1.0's 54 voices in kokoro-int8-multi-lang-v1_0, in speaker id order (sherpa-onnx's documentation of the
 /// model: https://k2-fsa.github.io/sherpa/onnx/tts/pretrained_models/kokoro.html). The id's first letter is the
 /// voice's language, the second f/m. She always speaks English: the British voices with the British lexicon, every
-/// other one with the American lexicon (so the non-English voices have an accent), as the Python version did.
+/// other one with the American lexicon (so the non-English voices have an accent), as earlier versions did.
 /// </summary>
 internal static class KokoroVoices
 {

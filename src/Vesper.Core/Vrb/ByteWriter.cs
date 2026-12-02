@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 
 namespace Vesper.Core.Vrb;
 
-/// <summary>A growable little-endian byte buffer (Python: the encoders' <c>bytearray</c>).</summary>
+/// <summary>A growable little-endian byte buffer (what the encoders write into).</summary>
 internal sealed class ByteWriter(int capacity = 256)
 {
     private byte[] _buf = new byte[Math.Max(capacity, 16)];

@@ -1,14 +1,14 @@
 namespace Vesper.Cli;
 
 /// <summary>
-/// Long texts the CLI prints, word for word as the Python version prints them. Kept here with "\n" line ends whatever
+/// Long texts the CLI prints, word for word as agents and the skill know them. Kept here with "\n" line ends whatever
 /// the checkout's line ends are (git turns this file's line ends into CRLF on Windows).
 /// </summary>
 public static class HelpTexts
 {
     static string Lf(string s) => s.ReplaceLineEndings("\n");
 
-    /// <summary>blueprint.py's <c>SELECTOR_HELP</c> (the epilog of every target command).</summary>
+    /// <summary>The selector help (the epilog of every target command).</summary>
     public static readonly string SelectorHelp = Lf("""
         Block selectors. Space separated terms are ANDed, commas inside a term mean OR, a leading ! negates a term.
         Quote values with spaces: type="hydrogen tank".
@@ -29,7 +29,7 @@ public static class HelpTexts
 
         """);
 
-    /// <summary>cli.py's <c>EPILOG</c>.</summary>
+    /// <summary>The epilog of <c>vesper -h</c> and the target commands: the selector help, slot and target syntax.</summary>
     public static readonly string Epilog = SelectorHelp + Lf("""
 
         Toolbar slots are PAGE.SLOT (1-based; slot 10 is the 0 key), e.g. 1.3.
@@ -39,7 +39,7 @@ public static class HelpTexts
 
         """);
 
-    /// <summary>link/commands.py's <c>MISSION_DOC</c> (<c>vesper mission help</c>).</summary>
+    /// <summary>The mission spec reference (<c>vesper mission help</c>).</summary>
     public static readonly string MissionDoc = Lf("""
         Mission spec (JSON). Positions are world coordinates in meters, [x, y, z]. Only "drone" and "steps" are
         required; everything else has a safe default. `vesper mission example` prints a full example.
@@ -102,7 +102,7 @@ public static class HelpTexts
 
         """);
 
-    /// <summary>perf.py's docstring (the description of <c>vesper perf</c>).</summary>
+    /// <summary>The description of <c>vesper perf</c>.</summary>
     public static readonly string PerfDoc = Lf("""
         ``vesper perf``: is Vesper costing the game frames? Switch her parts off and on while the game runs, and watch.
 
@@ -120,7 +120,7 @@ public static class HelpTexts
 
         """);
 
-    /// <summary>companion/keys.py's docstring (<c>vesper companion keys</c>).</summary>
+    /// <summary>The key names for push-to-talk and her other keys (<c>vesper companion keys</c>).</summary>
     public static readonly string KeysDoc = Lf("""
         Push-to-talk and HUD keys, read with ``GetAsyncKeyState`` (works while the game has the focus, takes nothing from it).
 

@@ -2,10 +2,10 @@ namespace Vesper.Companion;
 
 /// <summary>
 /// Where her files live: settings, the conversation log, typed lines from the settings page, job transcripts. One
-/// folder, <c>~/.se2-vesper</c> (or <c>SE2_VESPER_HOME</c>), shared with the Python companion.
+/// folder, <c>~/.se2-vesper</c> (or <c>SE2_VESPER_HOME</c>), the one earlier versions used.
 /// </summary>
-/// <remarks>Not under AppData: the Microsoft Store build of Python silently redirected writes there into its own
-/// package folder, where nobody found the logs; both versions keep the same folder.</remarks>
+/// <remarks>Not under AppData: earlier versions ran on Python, whose Microsoft Store build silently redirected writes
+/// there into its own package folder, where nobody found the logs; the folder stayed.</remarks>
 public sealed record CompanionPaths(string DataDir)
 {
     /// <summary><c>SE2_VESPER_HOME</c>, else <c>~/.se2-vesper</c>.</summary>

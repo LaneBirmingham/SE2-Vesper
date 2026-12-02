@@ -8,8 +8,7 @@ namespace Vesper.Companion;
 /// <summary>What <c>vesper companion setup</c> and the settings page need besides <see cref="Config"/>.</summary>
 public static class Setup
 {
-    /// <summary>How she will talk and what is missing for it (Python: <c>commands.chat_state</c>; setup prints it,
-    /// <c>--json</c> as is).</summary>
+    /// <summary>How she will talk and what is missing for it (setup prints it, <c>--json</c> as is).</summary>
     public static JsonObject ChatState(Config cfg, ICredentialStore? store = null, Func<string, string?>? findClaude = null,
         Func<string, string?>? env = null)
     {
@@ -33,11 +32,11 @@ public static class Setup
     }
 }
 
-/// <summary>The files a settings page (or the Python <c>vesper companion window</c>) shares with a running companion:
+/// <summary>The files a settings page shares with a running companion:
 /// typed lines go into inbox.jsonl, the conversation comes out of companion.log.jsonl.</summary>
 public static class CompanionFiles
 {
-    /// <summary>Hands a typed line to the running companion (Python: <c>window.send</c>).</summary>
+    /// <summary>Hands a typed line to the running companion.</summary>
     public static void SendToInbox(CompanionPaths paths, string text)
     {
         Directory.CreateDirectory(paths.DataDir);
@@ -48,7 +47,7 @@ public static class CompanionFiles
     }
 
     /// <summary>The last <paramref name="n"/> conversation lines of the log (you, vesper, job, error; system too when
-    /// asked) and the byte offset to read on from (Python: <c>window.recent_lines</c>).</summary>
+    /// asked) and the byte offset to read on from.</summary>
     public static (List<JsonObject> Lines, long Offset) RecentLines(string logFile, int n = 60, bool showSystem = false)
     {
         if (!File.Exists(logFile)) return ([], 0);

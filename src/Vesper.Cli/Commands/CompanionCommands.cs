@@ -72,7 +72,7 @@ public static class CompanionCommands
     /// <summary>Where her background jobs run their coding agent and how they call vesper: the settings
     /// (jobs_workspace, vesper_cli), else found from this vesper.exe's folder, the same way the companion inside the
     /// game finds them.</summary>
-    static JobCli Jobs(Config cfg) => JobSetup.Resolve(cfg, AppContext.BaseDirectory);
+    static JobCli Jobs(Config cfg) => JobSetup.Resolve(cfg, Install.BaseDir);
 
     static Action<string, string> Echo(Cli cli) => (who, text) => cli.Print($"{who,8}: {text}");
 
@@ -199,7 +199,12 @@ public static class CompanionCommands
         if (a.Str("mic") is { } mic) cfg.Mic = mic;
         var path = changing ? cfg.Save() : CompanionPaths.Default().ConfigFile;
         if (a.Flag("models")) FetchModels(cli, cfg);
-        var state = PyJson.Loads(Vesper.Companion.Setup.ChatState(cfg).ToJsonString());
+        var state = (JsonDict)PyJson.Loads(Vesper.Companion.Setup.ChatState(cfg).ToJsonString())!;
+        // where her background jobs run and the vesper they call, found from this vesper.exe's folder as the
+        // companion in the game finds them from the plugin's (the same folder in the release zip)
+        var jobs = Jobs(cfg);
+        var jobsCli = jobs.PathDir is { } dir ? Path.Combine(dir, OperatingSystem.IsWindows() ? jobs.Command + ".exe" : jobs.Command) : null;
+        state["jobs"] = new JsonDict { ["workspace"] = jobs.Workspace, ["cli"] = jobsCli, ["unavailable"] = jobs.Unavailable };
         if (cli.Json)
         {
             cli.Print(PyJson.Dumps(state, indent: 1));
@@ -214,6 +219,8 @@ public static class CompanionCommands
         }, indent: 1));
         cli.Print($"talks through: {Py.Str(Py.Item(state, "talks_through"))}");
         foreach (var problem in Py.Items(Py.Item(state, "problems"))) cli.Print($"  ! {Py.Str(problem)}");
+        if (jobs.Unavailable is { } why) cli.Print($"  ! background jobs: {why}");
+        else cli.Print($"background jobs: run in {jobs.Workspace} with {jobsCli ?? jobs.Command}");
     }
 
     /// <summary><c>getpass.getpass</c>: the prompt, then a line typed without echo (a piped line when there is no

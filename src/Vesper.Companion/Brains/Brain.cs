@@ -6,9 +6,9 @@ namespace Vesper.Companion.Brains;
 /// "error", which she then tells the player about).</summary>
 public delegate Task<JsonNode?> ToolFn(JsonObject args, CancellationToken ct);
 
-/// <summary>A chat backend: a turn streams her reply as text chunks and runs the tools she calls (Python:
-/// <c>brain.Brain</c>). Two of them, the same persona and tools: <see cref="ClaudeBrain"/> (Claude Code with the
-/// player's login) and <see cref="ApiBrain"/> (any OpenAI-compatible endpoint).</summary>
+/// <summary>A chat backend: a turn streams her reply as text chunks and runs the tools she calls. Two of them, the
+/// same persona and tools: <see cref="ClaudeBrain"/> (Claude Code with the player's login) and
+/// <see cref="ApiBrain"/> (any OpenAI-compatible endpoint).</summary>
 public interface IBrain
 {
     string Label { get; }
@@ -49,7 +49,7 @@ public sealed class UnavailableBrain(string why) : IBrain
     public Task CloseAsync() => Task.CompletedTask;
 }
 
-/// <summary>The chat failed in a way the player should hear about (Python: RuntimeError).</summary>
+/// <summary>The chat failed in a way the player should hear about (her tool errors and log name it <c>RuntimeError</c>).</summary>
 public class BrainException(string message) : Exception(message);
 
 /// <summary>The chat endpoint refused the request.</summary>
@@ -73,7 +73,7 @@ public static class BrainTools
             (t!["function"]!["parameters"]!["required"] as JsonArray ?? []).Select(r => (string)r!).ToArray(),
             (t["function"]!["parameters"]!["properties"] as JsonObject ?? []).Select(kv => kv.Key).ToHashSet()));
 
-    /// <summary>OpenAI function declarations (Python: <c>brain.TOOLS</c>); a fresh copy each time.</summary>
+    /// <summary>OpenAI function declarations; a fresh copy each time.</summary>
     public static JsonArray Functions() => Parse();
 
     public static IReadOnlyCollection<string> Names => Signatures.Keys;
@@ -87,8 +87,8 @@ public static class BrainTools
     }).ToArray());
 
     /// <summary>Runs one of her tools; a failure becomes the tool's result (she says so) instead of ending the turn.
-    /// Arguments are checked against the declaration as Python's keyword call did (a missing required one, or one it
-    /// does not take, is an error she sees).</summary>
+    /// Arguments are checked against the declaration (a missing required one, or one it does not take, is an error
+    /// she sees).</summary>
     public static async Task<JsonNode?> CallAsync(IReadOnlyDictionary<string, ToolFn> tools, string name, JsonObject args,
         CancellationToken ct = default)
     {

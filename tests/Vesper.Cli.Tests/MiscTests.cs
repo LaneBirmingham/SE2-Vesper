@@ -6,7 +6,7 @@ using static Vesper.Cli.Tests.CliRunner;
 
 namespace Vesper.Cli.Tests;
 
-/// <summary>The SE2 Launcher sources and publishing (Python: tests/test_launcher.py).</summary>
+/// <summary>The SE2 Launcher sources and publishing.</summary>
 public class LauncherTests
 {
     [Fact]
@@ -45,11 +45,11 @@ public class LauncherTests
     }
 }
 
-/// <summary>The agent skill: packaged source, repo copies in sync, installer (Python: tests/test_skill.py).</summary>
+/// <summary>The agent skill: packaged source, repo copies in sync, installer.</summary>
 public class SkillTests
 {
     static string Root => Install.RepoRoot()!;
-    static string Src => Path.Combine(Root, "src", "se2_vesper", "skill");
+    static string Src => Path.Combine(Root, "skill", "se2-vesper");
 
     static Dictionary<string, string> Files(string d) =>
         Directory.EnumerateFiles(d, "*", SearchOption.AllDirectories)
@@ -70,7 +70,7 @@ public class SkillTests
     [Fact]
     public void RepoCopiesInSync()
     {
-        // run `vesper install-skill --project` after editing src/se2_vesper/skill
+        // run `vesper.cmd install-skill --project` after editing skill/se2-vesper
         foreach (var copy in new[] { Path.Combine(Root, ".claude", "skills", "se2-vesper"), Path.Combine(Root, ".agents", "skills", "se2-vesper") })
             Assert.Equal(Files(Src), Files(copy));
     }
@@ -93,6 +93,32 @@ public class SkillTests
         var names = asm.GetManifestResourceNames().Where(n => n.StartsWith("skill/", StringComparison.Ordinal))
             .Select(n => n["skill/".Length..].Replace('\\', '/')).Order(StringComparer.Ordinal);
         Assert.Equal(SkillCommands.Files().Select(f => f.Path), names);
+    }
+}
+
+/// <summary><c>vesper companion setup</c> says how she talks and where her background jobs run.</summary>
+[Collection("env")]
+public class SetupTests
+{
+    [Fact]
+    public void JobsAreFoundNextToVesperExeAsInTheReleaseZip()
+    {
+        using var home = new TempDir();
+        using var zip = new TempDir();
+        File.WriteAllText(zip["vesper.exe"], "");
+        Directory.CreateDirectory(zip["workspace"]);
+        File.WriteAllText(Path.Combine(zip["workspace"], "AGENTS.md"), "");
+        using var env = new EnvScope().Set("SE2_VESPER_HOME", home.Path).Set("VESPER_API_KEY", "test");
+        using var at = Install.UseBase(zip.Path);
+        var r = Run(["companion", "setup", "--json"]);
+        Assert.Equal(0, r.Code);
+        var jobs = (JsonDict)((JsonDict)PyJson.Loads(r.Out)!)["jobs"]!;
+        Assert.Equal(zip["workspace"], jobs["workspace"]);
+        Assert.Equal(zip["vesper.exe"], jobs["cli"]);
+        Assert.False(File.Exists(home["companion.json"])); // showing the settings writes nothing
+
+        var text = Run(["companion", "setup"]).Out;
+        Assert.Contains($"settings: {home["companion.json"]}", text);
     }
 }
 

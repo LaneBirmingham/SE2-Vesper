@@ -5,7 +5,7 @@ using static Vesper.Cli.Commands.LinkText;
 
 namespace Vesper.Cli.Commands;
 
-/// <summary><c>vesper mission</c>: autonomous drone missions flown by Vesper Link (Python: link/commands.py).</summary>
+/// <summary><c>vesper mission</c>: autonomous drone missions flown by Vesper Link.</summary>
 public static class MissionCommands
 {
     /// <summary>The example of <c>vesper mission example</c>.</summary>
@@ -174,8 +174,7 @@ public static class MissionCommands
     /// <summary>Streams link events until the mission ends (Ctrl+C stops watching, not the mission).</summary>
     static void Watch(ArgValues a, Cli cli)
     {
-        // Ctrl+C ends the watch with exit code 0, as Python's KeyboardInterrupt handler does (a pending
-        // events.wait cannot be interrupted any other way)
+        // Ctrl+C ends the watch with exit code 0 (a pending events.wait cannot be interrupted any other way)
         ConsoleCancelEventHandler onCancel = (_, e) =>
         {
             e.Cancel = true;
@@ -206,8 +205,7 @@ public static class MissionCommands
             var poll = a.Float("poll") ?? 20;
             while (true)
             {
-                // The plugin holds events.wait open up to "timeout" seconds (Python's client swallowed it as the
-                // call's own timeout keyword, so the plugin always used its default 20 s).
+                // The plugin holds events.wait open up to "timeout" seconds (its default is 20 s).
                 var r = c.Call("events.wait", ("since", since), ("timeout", poll));
                 since = Py.Item(r, "last");
                 foreach (var e in Py.Items(Py.Item(r, "events")))

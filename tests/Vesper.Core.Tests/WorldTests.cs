@@ -4,8 +4,8 @@ using Vesper.Core.Vrb;
 
 namespace Vesper.Core.Tests;
 
-/// <summary>Ships in world saves: which save version gets edited, ship discovery, safe writes (Python: the library
-/// parts of tests/test_world.py; game detection belongs to Game.Running).</summary>
+/// <summary>Ships in world saves: which save version gets edited, ship discovery, safe writes (game detection
+/// belongs to Game.Running).</summary>
 [Collection("Model")]
 public class WorldTests : ModelTestBase
 {

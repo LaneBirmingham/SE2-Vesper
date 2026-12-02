@@ -4,22 +4,31 @@ using Vesper.Companion.Processes;
 namespace Vesper.Companion.Jobs;
 
 /// <summary>
-/// Where her background jobs run and how they call the vesper CLI, for a companion that is not started from a
-/// checkout (in the game she runs from the plugin's folder). Both come from the settings (<c>jobs_workspace</c>,
-/// <c>vesper_cli</c>) or are found: next to the plugin DLLs in a release, the repo checkout in development. When one
-/// is missing, jobs are unavailable and she says why instead of starting one.
+/// Where her background jobs run and how they call the vesper CLI. Both come from the settings
+/// (<c>jobs_workspace</c>, <c>vesper_cli</c>) or are found from the folder of the DLLs that run her:
+/// <list type="bullet">
+/// <item>the release zip: <c>vesper.exe</c> next to the plugin DLLs and the jobs' workspace in <see cref="ReleaseWorkspace"/>
+/// beside them (AGENTS.md and the se2-vesper skill);</item>
+/// <item>a source checkout the plugin was built or deployed in (<c>SE2Vesper/bin/Deploy</c>): the checkout itself, and
+/// the vesper.exe built there (<c>vesper.cmd</c> builds it in Release).</item>
+/// </list>
+/// When one is missing, jobs are unavailable and she says why instead of starting one.
 /// </summary>
 public static class JobSetup
 {
     /// <summary>The marker of a jobs workspace: the agent's instructions (with the se2-vesper skill beside them).</summary>
     public const string WorkspaceMarker = "AGENTS.md";
 
+    /// <summary>The release zip's jobs workspace, next to the plugin DLLs.</summary>
+    public const string ReleaseWorkspace = "workspace";
+
     /// <summary>True when the jobs' agent is Claude Code (by its name).</summary>
     public static bool IsClaude(string agent) =>
         agent.Length > 0 && Path.GetFileName(agent).StartsWith("claude", StringComparison.OrdinalIgnoreCase);
 
     /// <param name="cfg">Her settings (<c>jobs_workspace</c>, <c>vesper_cli</c>, <c>agent</c>).</param>
-    /// <param name="appDir">The folder of the DLLs that run her (the plugin's folder in the game).</param>
+    /// <param name="appDir">The folder of the DLLs that run her (the plugin's folder in the game, vesper.exe's for
+    /// <c>vesper companion run</c>).</param>
     /// <param name="which">Finds a program on PATH (tests stand in; default <see cref="Exe.Which"/>).</param>
     /// <param name="findClaude">Finds Claude Code (tests stand in; default <see cref="BrainFactory.FindClaude"/>).</param>
     public static JobCli Resolve(Config cfg, string? appDir, Func<string, string?>? which = null,
@@ -49,7 +58,7 @@ public static class JobSetup
         {
             // a release: the agent's folder next to the DLLs
             var root = Path.GetFullPath(appDir);
-            foreach (var dir in new[] { root, Path.Combine(root, "companion"), Path.Combine(root, "workspace") })
+            foreach (var dir in new[] { root, Path.Combine(root, ReleaseWorkspace) })
                 if (File.Exists(Path.Combine(dir, WorkspaceMarker))) return (dir, "");
             // a checkout the DLLs were built or deployed in (SE2Vesper/bin/Deploy is three levels down); only a Vesper
             // checkout counts, never some other project's AGENTS.md above an unzipped release
@@ -79,17 +88,14 @@ public static class JobSetup
         // a release: vesper.exe next to the plugin DLLs
         if (!string.IsNullOrEmpty(appDir) && File.Exists(Path.Combine(appDir, exeName)))
             return ("vesper", Path.GetFullPath(appDir), "");
-        // a checkout: the Python CLI while it is there (the C# one is being ported), else the C# one built here
-        if (File.Exists(Path.Combine(workspace, "pyproject.toml")) && Directory.Exists(Path.Combine(workspace, "src", "se2_vesper"))
-            && which("uv") is not null)
-            return ("uv run vesper", null, "");
+        // a checkout: the vesper.exe built there (vesper.cmd builds Release; the tests build Debug)
         foreach (var config in new[] { "Release", "Debug" })
         {
             var dir = Path.Combine(workspace, "src", "Vesper.Cli", "bin", config, "net9.0");
             if (File.Exists(Path.Combine(dir, exeName))) return ("vesper", dir, "");
         }
         if (which("vesper") is { } onPath) return ("vesper", Path.GetDirectoryName(onPath), "");
-        return (null, null, $"{exeName} was not found (next to the plugin, in the checkout, or on PATH): " +
-                            "set vesper_cli in companion.json or on the settings page");
+        return (null, null, $"{exeName} was not found (next to the plugin, built in the checkout by vesper.cmd, or on " +
+                            "PATH): set vesper_cli in companion.json or on the settings page");
     }
 }

@@ -1,7 +1,7 @@
 // A stand-in for `claude -p --output-format stream-json`: enough of Claude Code for the companion's tests.
 //
 // Chat session (--input-format stream-json, as ClaudeBrain runs it): reads one user message per line and answers
-// with stream events and a result, like tests/fixtures/fake_claude.py. A player line containing "plan an orbit" makes
+// with stream events and a result. A player line containing "plan an orbit" makes
 // it call the start_job tool through the MCP server in --mcp-config first, the way Claude Code would (only that
 // phrase: a job's report mentions "plan" too). It says the turn number, so a test can see when the session was
 // replaced.

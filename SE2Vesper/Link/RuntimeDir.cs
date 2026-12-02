@@ -14,7 +14,7 @@ namespace SE2Vesper.Link;
 /// <item><c>Vesper.url</c> her settings page, while she runs (double-click opens it; removed when she stops)</item>
 /// <item><c>loader.log</c> why Vesper did not load, when it did not</item>
 /// </list>
-/// The vesper CLI finds the same folder (<c>se2_vesper.paths.link_dir</c>).
+/// The vesper CLI finds the same folder (Vesper.Core's <c>Paths.LinkDir</c>).
 /// </summary>
 public static class RuntimeDir
 {

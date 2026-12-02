@@ -6,8 +6,7 @@ using Vesper.Core.Link;
 
 namespace Vesper.Cli.Commands;
 
-/// <summary><c>vesper link</c> (install, enable and check the Vesper Link plugin) and <c>vesper launcher</c>
-/// (Python: link/commands.py, link/launcher.py).</summary>
+/// <summary><c>vesper link</c> (install, enable and check the Vesper Link plugin) and <c>vesper launcher</c>.</summary>
 internal static class LinkCommands
 {
     public static void Register(SubParsers sub)
@@ -59,8 +58,8 @@ internal static class LinkCommands
         }
         var problems = st.Problems;
         if (Py.Truthy(alive) && st.Enabled != true)
-            // loaded from the -plugins: launch argument (SE2 Launcher): DEV_PLUGINS is not needed. Python rebinds
-            // st.problems here, so the JSON keeps the full list.
+            // loaded from the -plugins: launch argument (SE2 Launcher): DEV_PLUGINS is not needed. Only the text
+            // drops that problem; the JSON keeps the full list.
             problems = problems.Where(p => !p.StartsWith("installed but not enabled", StringComparison.Ordinal)).ToList();
         var enabled = st.Enabled is null ? "unknown"
             : st.Enabled == true ? "yes (game config)"
@@ -172,7 +171,7 @@ internal static class LinkCommands
 }
 
 /// <summary>
-/// The SE2 Launcher desktop app (<c>launcher/</c> in a source checkout; Python: link/launcher.py). It starts the game
+/// The SE2 Launcher desktop app (<c>launcher/</c> in a source checkout). It starts the game
 /// through Steam with the chosen plugins on the game's own -plugins: launch argument (Vesper Link plus VBind's Kontrol
 /// adapter), so nothing in the game folder changes. <c>vesper launcher</c> publishes it to launcher/dist when the
 /// sources are newer than the last publish, then opens it.
@@ -200,8 +199,10 @@ public static class Launcher
                     newest = Max(newest, File.GetLastWriteTimeUtc(p));
             }
         }
-        var props = Path.Combine(src, "Directory.Build.props");
-        return File.Exists(props) ? Max(newest, File.GetLastWriteTimeUtc(props)) : newest;
+        // its build settings, and the repo's version.props they import
+        foreach (var props in new[] { Path.Combine(src, "Directory.Build.props"), Path.Combine(src, "..", "version.props") })
+            if (File.Exists(props)) newest = Max(newest, File.GetLastWriteTimeUtc(props));
+        return newest;
     }
 
     static DateTime Max(DateTime a, DateTime b) => a > b ? a : b;

@@ -129,10 +129,10 @@ public class ConfigTests
     }
 
     [Fact]
-    public void The_settings_file_is_written_as_python_writes_it()
+    public void The_settings_file_keeps_its_layout()
     {
-        // Config().save() from the Python companion, byte for byte (its text mode writes the platform's line ends)
-        const string python = """
+        // json.dumps(indent=2) layout, byte for byte, with the platform's line ends: earlier versions wrote this file
+        const string expected = """
             {
               "ptt": [
                 "F3"
@@ -179,7 +179,6 @@ public class ConfigTests
                 "Skill"
               ],
               "agent_tools": [
-                "Bash(uv run vesper:*)",
                 "Bash(vesper:*)",
                 "Read",
                 "Grep",
@@ -200,7 +199,7 @@ public class ConfigTests
             """;
         using var d = new TempDir();
         new Config().Save(d.File("companion.json"));
-        Assert.Equal(python.ReplaceLineEndings(Environment.NewLine), File.ReadAllText(d.File("companion.json")));
+        Assert.Equal(expected.ReplaceLineEndings(Environment.NewLine), File.ReadAllText(d.File("companion.json")));
         // and it reads back the same
         Assert.Equal(PyJson.Dumps(new Config().ToJson()), PyJson.Dumps(Config.Load(d.File("companion.json")).ToJson()));
     }

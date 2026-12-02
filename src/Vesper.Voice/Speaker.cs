@@ -17,7 +17,7 @@ internal interface IAudioOutput : IDisposable
 internal delegate void AudioFill(Span<float> buffer);
 
 /// <summary>
-/// Her voice (voice.py Speaker): speaks queued sentences in order.
+/// Her voice: speaks queued sentences in order.
 /// <list type="bullet">
 /// <item>One thread synthesizes sentence after sentence as soon as they are queued, so the next one is ready before
 /// the current one ends; the sound card pulls from the buffer it fills.</item>
@@ -120,7 +120,7 @@ internal sealed class Speaker : ISpeaker
         }
     }
 
-    /// <summary>Opens the output now, so the first reply does not wait for the device (voice.py warm).</summary>
+    /// <summary>Opens the output now, so the first reply does not wait for the device.</summary>
     internal void Warm() => Open();
 
     // ---------------------------------------------------------------- synthesis
@@ -210,7 +210,7 @@ internal sealed class Speaker : ISpeaker
                 o[k] = Math.Clamp(o[k] * v, -1f, 1f);
     }
 
-    /// <summary>Reports speaking on and off (for the HUD), polled like voice.py's watcher: playing, or still busy
+    /// <summary>Reports speaking on and off (for the HUD), polled: playing, or still busy
     /// with a reply already being spoken.</summary>
     void Watch(TimeSpan every)
     {

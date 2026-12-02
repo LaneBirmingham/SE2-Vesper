@@ -5,12 +5,12 @@ using Vesper.Companion.Link;
 namespace Vesper.Companion;
 
 /// <summary>
-/// What she and her jobs know of the live game, as text (Python: the helpers in <c>app.py</c>): the snapshot that
+/// What she and her jobs know of the live game, as text: the snapshot that
 /// goes with every turn, the fuller situation a background job gets in its brief, and the small pieces of both.
 /// </summary>
 public static class Situation
 {
-    /// <summary>Calls one Vesper Link method (Python: <c>app.link</c>): null arguments are left out.</summary>
+    /// <summary>Calls one Vesper Link method: null arguments are left out.</summary>
     public static Task<JsonNode?> CallMethodAsync(this ILink link, string method, double timeout = 4.0, CancellationToken ct = default,
         params (string Key, JsonNode? Value)[] args)
     {
@@ -20,7 +20,7 @@ public static class Situation
         return link.CallAsync(method, o, TimeSpan.FromSeconds(timeout), ct);
     }
 
-    /// <summary>A mission as she needs it (Python: <c>_compact_mission</c>).</summary>
+    /// <summary>A mission as she needs it.</summary>
     public static JsonObject CompactMission(JsonNode? m)
     {
         string[] keep = ["id", "name", "drone", "state", "reason", "step", "step_count", "step_kind", "activity", "progress",
@@ -56,8 +56,8 @@ public static class Situation
     public static string Xyz(JsonNode? v) =>
         v is JsonArray { Count: 3 } a ? "[" + string.Join(", ", a.Select(x => Py.F(Py.Float(x)))) + "]" : "?";
 
-    /// <summary>One line on what she knows right now: her scan, where the player is in it, the nearest known rocks
-    /// (Python: <c>_knowing</c>).</summary>
+    /// <summary>One line on what she knows right now: her scan, where the player is in it, the nearest known
+    /// rocks.</summary>
     public static string Knowing(JsonNode? w, JsonNode? h, JsonNode? a)
     {
         var scan = Py.Truthy(a.Get("scan")) ? a.Get("scan") : new JsonObject();
@@ -95,7 +95,7 @@ public static class Situation
     static string Pct(JsonNode? x) => x is null ? "-" : Py.F(Py.Float(x) * 100) + "%";
 
     /// <summary>One ship in detail for a job: mass, thrust, speed, resources, connectors, ore detectors, the run to
-    /// top speed (Python: <c>_ship_line</c>).</summary>
+    /// top speed.</summary>
     public static string ShipLine(JsonNode? r)
     {
         var s = Py.Truthy(r.Get("ship")) ? r.Get("ship") : new JsonObject();
@@ -124,8 +124,8 @@ public static class Situation
     }
 
     /// <summary>The live game for a background job, so its agent can plan without re-reading it: the world, the ships
-    /// near the player (the player's own ship and the nearest ones in detail), asteroids, holo tables, missions
-    /// (Python: <c>Companion.situation</c>).</summary>
+    /// near the player (the player's own ship and the nearest ones in detail), asteroids, holo tables,
+    /// missions.</summary>
     public static async Task<string> DescribeAsync(ILink link, CancellationToken ct = default)
     {
         var o = new List<string>();

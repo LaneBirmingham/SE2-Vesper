@@ -20,7 +20,7 @@ internal sealed record ModelSpec(string Label, string Folder, string Repo, strin
 /// &lt;repo&gt; &lt;revision&gt;</c>.</summary>
 internal static class Models
 {
-    /// <summary>Parakeet TDT 0.6B v3 (int8), the NeMo transducer the Python version ran through onnx-asr.</summary>
+    /// <summary>Parakeet TDT 0.6B v3 (int8), the NeMo transducer Vesper has always used.</summary>
     public static readonly ModelSpec SpeechToText = new(
         "speech to text",
         "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",

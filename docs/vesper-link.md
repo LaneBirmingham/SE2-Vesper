@@ -27,8 +27,9 @@ SE2Vesper/
   tests/SE2Vesper.Tests/  xunit: compiles the logic folders, flies against Sim/ (a ship model from the game's code)
   tools/LoadCheck/      offline load check; tools/find-game.ps1 (the skill's)
   run-game.ps1, deploy.cmd   build, deploy to bin/Deploy, launch (the prototype dev loop)
-src/se2_vesper/link/     Python: pipe client, build/deploy/enable, `vesper link|live|mission|launcher` commands.
-package/, package.ps1    the release zip (plugin + companion), see the repo README.
+src/Vesper.Core/Link/    the pipe client (LinkClient) and build/deploy/enable (Plugin); the `vesper link|live|mission|
+                         holo|launcher` commands are in src/Vesper.Cli/Commands/.
+package/, package.ps1    the release zip (plugin with Vesper inside, vesper.exe, her jobs' workspace), see the README.
 launcher/                 SE2 Launcher (WPF): starts the game with chosen plugins on -plugins:, see docs/launcher.md.
 ```
 
@@ -150,8 +151,10 @@ to test without touching the player's saves.
 the way `PluginHost` does but without starting the game: the loader's `GetTypes()` and constructor, then what the
 pump does once the engine is up: every feature declared, checked (the binding self-check JIT-compiles every binding
 method against the installed game's assemblies, so a game update that changed something we use shows up here) and
-patched on the real methods, and the link started on its pipe. `--built` checks a fresh build instead of the
-deployed copy. After a game update the skill's `compat-check.ps1 -Project SE2Vesper` also reports, per feature, what
+patched on the real methods, and the link started on its pipe; Vesper herself stays off there (her switch) but every
+DLL she needs, the native speech libraries too, must load from the plugin's folder. `--built` checks a fresh build
+instead of the deployed copy, `--dir` any folder (`package.ps1 -Test` runs it on the unzipped release). After a game
+update the skill's `compat-check.ps1 -Project SE2Vesper` also reports, per feature, what
 still passes as shipped and rebuilt. The same checks run at game start and leave a feature off (logged) when they
 fail.
 

@@ -6,7 +6,7 @@ using Vesper.Core.Vrb;
 
 namespace Vesper.Core.Model;
 
-// Space Engineers 2 blueprint model: grids, blocks, block groups and controller toolbars (Python: blueprint.py).
+// Space Engineers 2 blueprint model: grids, blocks, block groups and controller toolbars.
 //
 // A blueprint folder (%APPDATA%/SpaceEngineers2/AppData/Blueprints/<name>/) contains:
 //
@@ -20,7 +20,7 @@ namespace Vesper.Core.Model;
 // CubeGridGroupsComponentObjectBuilder; toolbars in each controller block's BlockToolbarServerObjectBuilder. Blocks
 // referenced by groups/toolbars must be registered in the bundle's entity table (Entities/Builders).
 
-/// <summary>A user-facing problem with a blueprint, a world or an edit (Python: <c>BlueprintError</c>).</summary>
+/// <summary>A user-facing problem with a blueprint, a world or an edit (<c>--json</c> errors name it <c>BlueprintError</c>).</summary>
 public class BlueprintException(string message) : Exception(message);
 
 public static class Types
@@ -37,7 +37,7 @@ public static class Types
     public const string TargetKind = T + "GameSystems.Toolbars.Targets.ToolbarActionTargetKind";
     public const string ToolActionNs = T + "WorldObjects.CubeBlocks.Tools.";
 
-    /// <summary>The tile action type of an action kind (Python: <c>TYPES[action.kind]</c>).</summary>
+    /// <summary>The tile action type of an action kind.</summary>
     public static string ForActionKind(string kind) => kind switch
     {
         "toggle" => Toggle,
@@ -47,7 +47,7 @@ public static class Types
     };
 
     /// <summary>Tool actions (ToolbarActionTargetKind targets): fire every block of a kind like a hand tool, e.g. all
-    /// drills. Component class that makes a block usable with each tool action, in Python's order.</summary>
+    /// drills. Component class that makes a block usable with each tool action, in a fixed order.</summary>
     public static readonly IReadOnlyList<(string Tool, string Component, string Action)> ToolActions =
     [
         ("Drill", "Game2:Keen.Game2.Simulation.WorldObjects.Tools.Voxels.DrillComponent", "DrillBlockToolAction"),
@@ -59,7 +59,7 @@ public static class Types
 
     internal static string Short(string typeName) => typeName[(typeName.LastIndexOf('.') + 1)..];
 
-    /// <summary>(short object builder name, object builder) of an entity's components (Python: <c>_components</c>).</summary>
+    /// <summary>(short object builder name, object builder) of an entity's components.</summary>
     public static IEnumerable<(string Name, Obj Builder)> Components(TypeModel model, Obj builder)
     {
         if (builder.Get("ObjectBuilders") is not System.Collections.IEnumerable pairs) yield break;
@@ -70,7 +70,7 @@ public static class Types
         }
     }
 
-    /// <summary>Entity ids of every EntityBundle in the document, root and nested (Python: <c>_bundle_entity_ids</c>).</summary>
+    /// <summary>Entity ids of every EntityBundle in the document, root and nested.</summary>
     public static IEnumerable<long> BundleEntityIds(object? root, IEnumerable<object?> extraChunks)
     {
         var stack = new Stack<object?>();
@@ -89,7 +89,7 @@ public static class Types
             }
             else if (o is Pairs pairs)
             {
-                // Python holds these as (key, value) tuples and walks both
+                // (key, value) pairs: both sides are walked
                 foreach (var (k, v) in pairs)
                 {
                     if (IsContainer(k)) stack.Push(k);
@@ -671,7 +671,7 @@ public sealed class TileView(int page, int slot, string targetKind, string targe
     /// <summary>In-game action label, e.g. "Enabled", "Mode", "Connect".</summary>
     public string Label { get; } = label;
 
-    /// <summary>The fields in Python's order (<c>v.__dict__</c>).</summary>
+    /// <summary>The fields in their fixed order (the JSON key order agents see).</summary>
     public JsonDict ToDict() => new()
     {
         ["page"] = (long)Page,
@@ -936,7 +936,7 @@ public sealed class Toolbar(Block block, Obj ob)
 
     private static Dictionary<string, object?> Struct(params (string Key, object? Value)[] members)
     {
-        // a plain dict where the game has a struct, as Python writes it (the encoder takes any dictionary)
+        // a plain dict where the game has a struct (the encoder takes any dictionary)
         var d = new Dictionary<string, object?>(StringComparer.Ordinal);
         foreach (var (k, v) in members) d[k] = v;
         return d;
@@ -1017,7 +1017,7 @@ public sealed class Toolbar(Block block, Obj ob)
 /// </summary>
 public class Blueprint
 {
-    /// <summary>"blueprint" or "ship" (Python: <c>KIND</c>).</summary>
+    /// <summary>"blueprint" or "ship".</summary>
     public virtual string Kind => "blueprint";
     /// <summary>Renaming grid 0 renames the blueprint (the game names the pasted ship after the title).</summary>
     public virtual bool TitleNamesRoot => true;
@@ -1159,7 +1159,7 @@ public class Blueprint
     }
 
     /// <summary>Writes the blueprint: <paramref name="out"/> = new folder (a copy), or null to overwrite in place (with
-    /// a backup). Returns pruned_empty_groups, backup and path, as the Python dict.</summary>
+    /// a backup). Returns pruned_empty_groups, backup and path.</summary>
     public virtual JsonDict Save(string? @out = null, bool backup = true, string? newName = null)
     {
         var result = new JsonDict();
@@ -1293,7 +1293,7 @@ public class Blueprint
         return _allBlocks;
     }
 
-    /// <summary>A block by reference "&lt;grid&gt;:&lt;id&gt;" (Python: <c>bp.block(ref)</c>).</summary>
+    /// <summary>A block by reference "&lt;grid&gt;:&lt;id&gt;".</summary>
     public Block GetBlock(string reference)
     {
         var r = Py.Strip(reference).TrimStart('#');
@@ -1306,8 +1306,8 @@ public class Blueprint
         throw new BlueprintException($"no block {PyJson.ReprString(r)} (use '<grid>:<id>', see `vesper blocks`)");
     }
 
-    /// <summary>A grid by index or name; with none, the only grid or the one with the most blocks (Python:
-    /// <c>bp.grid(ref)</c>). <paramref name="reference"/> may be a string or a JSON number.</summary>
+    /// <summary>A grid by index or name; with none, the only grid or the one with the most blocks.
+    /// <paramref name="reference"/> may be a string or a JSON number.</summary>
     public Grid GetGrid(object? reference = null)
     {
         var grids = Grids;
@@ -1391,7 +1391,7 @@ public class Blueprint
 
     private Dictionary<object, int> BuilderIndex()
     {
-        // first index of each builder object and of each back reference's object id (what the scan in Python finds)
+        // first index of each builder object and of each back reference's object id
         if (_builderIndex is null)
         {
             _builderIndex = new Dictionary<object, int>(new BuilderKeyComparer());
@@ -1685,11 +1685,10 @@ public class Blueprint
         throw new BlueprintException($"not a boolean: {Py.Repr(v)}");
     }
 
-    /// <summary>Every group of the view's grids (Python: <c>bp_all_groups</c>).</summary>
+    /// <summary>Every group of the view's grids.</summary>
     public static List<Group> AllGroupsOf(Blueprint bp) => bp.Grids.SelectMany(g => g.AllGroups()).ToList();
 
-    /// <summary>Local blueprints: name, path, modified, and blocks/pcu/game_build from .container-info (Python:
-    /// <c>list_blueprints</c>).</summary>
+    /// <summary>Local blueprints: name, path, modified, and blocks/pcu/game_build from .container-info.</summary>
     public static List<JsonDict> ListBlueprints(string? folder = null)
     {
         var root = PyPath.Norm(folder ?? Paths.BlueprintsDir());
@@ -1731,7 +1730,7 @@ public class Blueprint
 
 public static class Selectors
 {
-    /// <summary>The selector help text (Python: <c>SELECTOR_HELP</c>; "\n" line ends whatever the checkout has).</summary>
+    /// <summary>The selector help text ("\n" line ends whatever the checkout has).</summary>
     public static readonly string Help = """
         Block selectors. Space separated terms are ANDed, commas inside a term mean OR, a leading ! negates a term.
         Quote values with spaces: type="hydrogen tank".
@@ -1765,7 +1764,7 @@ public static class Selectors
         return result;
     }
 
-    /// <summary>Blocks matching a selector (see <see cref="Help"/>), in blueprint order (Python: <c>select_blocks</c>).</summary>
+    /// <summary>Blocks matching a selector (see <see cref="Help"/>), in blueprint order.</summary>
     public static List<Block> SelectBlocks(Blueprint bp, string? query, Grid? grid = null)
     {
         var blocks = (grid is not null ? grid.Blocks : bp.Blocks()).ToList();

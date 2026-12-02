@@ -3,11 +3,11 @@ using System.Text.RegularExpressions;
 
 namespace Vesper.Voice;
 
-/// <summary>Text and settings helpers ported from voice.py.</summary>
+/// <summary>Text and settings helpers for her voice.</summary>
 internal static partial class SpeechText
 {
-    /// <summary>What the voice should say: no markdown, no ids in brackets, no URLs (voice.py <c>speakable</c>,
-    /// exactly).</summary>
+    /// <summary>What the voice should say: no markdown, no ids in brackets, no URLs (exactly what earlier versions
+    /// said).</summary>
     public static string Speakable(string text)
     {
         var t = Code().Replace(text ?? "", "$1");
@@ -17,7 +17,7 @@ internal static partial class SpeechText
         return Spaces().Replace(t, " ").Trim();
     }
 
-    /// <summary>edge-tts style "+8%" as a Kokoro speed factor (1.08), kept to 0.5..2 (voice.py <c>_speed</c>).</summary>
+    /// <summary>edge-tts style "+8%" as a Kokoro speed factor (1.08), kept to 0.5..2.</summary>
     public static float Speed(string? rate)
     {
         var m = Rate().Match(rate ?? "");

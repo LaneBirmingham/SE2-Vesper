@@ -9,8 +9,6 @@
   <PropertyGroup>
     <RootNamespace>Vesper.Voice</RootNamespace>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <!-- The repo has no nuget.config yet and this machine's user config lists no source. -->
-    <RestoreAdditionalProjectSources>https://api.nuget.org/v3/index.json</RestoreAdditionalProjectSources>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Vesper.Companion\Vesper.Companion.csproj" />
@@ -23,10 +21,12 @@
 
     Wired by hand instead of through its NuGet meta package, which drags in natives for nine platforms and an
     onnxruntime 1.28.2 that runs the Kokoro int8 model about 5x slower than 1.32 (3.1 s instead of 0.66 s for a
-    2.7 s sentence; Python's onnxruntime 1.28 is just as slow, so it is onnxruntime's int8 kernels, not sherpa).
+    2.7 s sentence; onnxruntime 1.28 on its own is just as slow, so it is onnxruntime's int8 kernels, not sherpa).
     onnxruntime keeps its C API backward compatible, so sherpa's C API runs on the newer one.
     The build output gets the release layout: sherpa-onnx.dll, sherpa-onnx-c-api.dll and onnxruntime.dll flat
     next to Vesper.Voice.dll (Native.cs loads them from there). Windows x64 only, like the game.
+    A new version of any of them (and of NAudio below) goes into package/THIRD-PARTY-NOTICES.txt too; onnxruntime's
+    own notices (onnxruntime-ThirdPartyNotices.txt, in the build output) are appended to it by package.ps1.
   -->
   <PropertyGroup>
     <SherpaVersion>2.0.3</SherpaVersion>
@@ -43,6 +43,8 @@
           Link="sherpa-onnx-c-api.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
     <None Include="$(NuGetPackageRoot)microsoft.ml.onnxruntime/$(OnnxRuntimeVersion)/runtimes/win-x64/native/onnxruntime.dll"
           Link="onnxruntime.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(NuGetPackageRoot)microsoft.ml.onnxruntime/$(OnnxRuntimeVersion)/ThirdPartyNotices.txt"
+          Link="onnxruntime-ThirdPartyNotices.txt" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
   <ItemGroup>
     <!-- 3.x targets plain net9.0 (source-generated COM), so the net9.0 plugin can reference it. -->

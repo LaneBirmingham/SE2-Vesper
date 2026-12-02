@@ -5,16 +5,16 @@ using System.Runtime.CompilerServices;
 
 namespace Vesper.Core.Vrb;
 
-// Decode / encode VR3B chunk payloads into value trees using the archive's own type model. Python:
-// se2_vesper/vrb/codec.py, a port of ReflectionBinaryParser (VRage.Library) plus the symmetric writer. It needs no game
+// Decode / encode VR3B chunk payloads into value trees using the archive's own type model: a port of
+// ReflectionBinaryParser (VRage.Library) plus the symmetric writer. It needs no game
 // assemblies: every composite's member names, flags and schemas come from the archive's type table. The value tree is
 // described at the top of Values.cs. A TypeModel and its caches are not thread safe: one document, one thread.
 
 /// <summary>A payload that does not match its type model, or a value tree the encoder cannot write
-/// (Python: <c>CodecError</c>).</summary>
+/// (<c>--json</c> errors name it <c>CodecError</c>).</summary>
 public class CodecException(string message) : Exception(message);
 
-/// <summary>How the codec reads one member of a composite with given parent flags (Python: a <c>struct_plan</c> row).</summary>
+/// <summary>How the codec reads one member of a composite with given parent flags.</summary>
 internal readonly record struct MemberPlan(string Name, Schema Schema, int Flags, bool Optional, int Offset);
 
 /// <summary>Prefixes, flag arithmetic and per-schema plans shared by the decoder, encoder and JSON view.</summary>
@@ -29,7 +29,7 @@ public static class Codec
     // fast kinds: how a schema's values can be handled without the general path
     internal const int KindGeneral = 0, KindPrim = 1, KindAtomic = 2, KindValueStruct = 3;
 
-    /// <summary>The fixed-size primitives Python reads with <c>struct</c> (its <c>_STRUCTS</c>).</summary>
+    /// <summary>The fixed-size primitives (read and written as plain little-endian values).</summary>
     internal static bool IsPrim(int index) => index is >= Predefined.SByte and <= Predefined.UInt64
         or Predefined.Single or Predefined.Double or Predefined.TimeSpan;
 
@@ -712,7 +712,7 @@ public sealed class Encoder(TypeModel model)
             if (blit)
             {
                 if (!present) throw Error($"missing required member '{mp.Name}'");
-                // write at the end, then move the bytes into the member's slot (Python: a sub-encoder and a splice)
+                // write at the end, then move the bytes into the member's slot
                 int memStart = _out.Length;
                 WriteValue(mp.Schema, mp.Flags, mv);
                 int n = _out.Length - memStart;
@@ -891,7 +891,7 @@ public sealed class Encoder(TypeModel model)
                     return;
                 }
                 case Predefined.Decimal:
-                    // Python writes any length here; a decimal is always 16 bytes, anything else would corrupt the file
+                    // a decimal is always 16 bytes: anything else would corrupt the file
                     if (v is not Raw { Data.Length: 16 } raw) throw new InvalidCastException("16 raw bytes are needed");
                     _out.Bytes(raw.Data);
                     return;

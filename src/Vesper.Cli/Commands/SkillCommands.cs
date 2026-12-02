@@ -28,10 +28,10 @@ public static class SkillCommands
         sp.Add("--project", kind: ArgKind.StoreTrue, help: "refresh the copies inside this repository");
     }
 
-    /// <summary>The skill's source in this checkout (src/se2_vesper/skill), or null outside one.</summary>
+    /// <summary>The skill's source in this checkout (skill/se2-vesper), or null outside one.</summary>
     public static string? SourceDir() =>
-        Vesper.Core.Link.Install.RepoRoot() is { } r && Directory.Exists(Path.Combine(r, "src", "se2_vesper", "skill"))
-            ? Path.Combine(r, "src", "se2_vesper", "skill")
+        Vesper.Core.Link.Install.RepoRoot() is { } r && Directory.Exists(Path.Combine(r, "skill", SkillName))
+            ? Path.Combine(r, "skill", SkillName)
             : null;
 
     /// <summary>The skill's files (relative path with "/", bytes): the checkout's source when vesper runs from one,
@@ -41,7 +41,6 @@ public static class SkillCommands
         if (SourceDir() is { } src)
         {
             return Directory.EnumerateFiles(src, "*", SearchOption.AllDirectories)
-                .Where(f => !f.Split(Path.DirectorySeparatorChar).Contains("__pycache__"))
                 .Select(f => (Path.GetRelativePath(src, f).Replace('\\', '/'), File.ReadAllBytes(f)))
                 .OrderBy(f => f.Item1, StringComparer.Ordinal)
                 .ToList();
@@ -100,8 +99,9 @@ public static class SkillCommands
         cli.Emit(new JsonDict { ["installed"] = Py.List(done) }, string.Join("\n", done.Select(d => $"installed skill to {d}")));
     }
 
-    /// <summary>How agents on this machine run vesper: by name when this vesper.exe is the one on PATH, else by its
-    /// full path (another vesper on PATH, such as the Python one, may be older or not this build).</summary>
+    /// <summary>How agents on this machine run vesper: by name when this vesper.exe is the one on PATH, through the
+    /// checkout's vesper.cmd when it runs from a checkout (that keeps it built), else by its full path (another vesper
+    /// on PATH may be older or not this build).</summary>
     internal static string CommandNote()
     {
         var exe = Environment.ProcessPath;
@@ -109,6 +109,8 @@ public static class SkillCommands
         if (isVesper && Plugin.Which("vesper") is { } found
             && string.Equals(Path.GetFullPath(found), Path.GetFullPath(exe!), StringComparison.OrdinalIgnoreCase))
             return "On this machine `vesper` is on PATH.";
+        if (Install.RepoRoot() is { } repo && File.Exists(Path.Combine(repo, "vesper.cmd")))
+            return $"On this machine run it as: `\"{Path.Combine(repo, "vesper.cmd")}\" <command>` (it builds vesper.exe from that checkout when its sources changed)";
         return isVesper
             ? $"On this machine run it as: `\"{exe}\" <command>`"
             : "On this machine run it as: `vesper <command>` from the folder holding vesper.exe";

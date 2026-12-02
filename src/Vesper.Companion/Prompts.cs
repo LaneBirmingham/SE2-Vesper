@@ -1,11 +1,11 @@
-// Generated from the Python (src/se2_vesper/companion, link/commands.py) by a one-off script: keep it identical to it.
+// Her persona, the job brief, the mission reference, her tool declarations and help texts, word for word.
 // Line endings are normalized at run time (a Windows checkout gives this file CRLF).
 
 namespace Vesper.Companion;
 
 public static partial class Prompts
 {
-    /// <summary>Her persona: the system prompt of both chat backends (Python: <c>brain.PERSONA</c>).</summary>
+    /// <summary>Her persona: the system prompt of both chat backends.</summary>
     public static readonly string Persona = """
 You are Vesper, the ship AI living in the player's Space Engineers 2 game: their companion, voice and
 right hand. Personality: quick, warm, dry wit, confident, a little playful, loyal; you call the player by role
@@ -69,7 +69,7 @@ How you work:
 
 """.ReplaceLineEndings("\n");
 
-    /// <summary>Added to the persona for the Claude Code backend (Python: <c>claude_brain.FRAME</c>).</summary>
+    /// <summary>Added to the persona for the Claude Code backend.</summary>
     public static readonly string ClaudeFrame = """
 
 How messages reach you here: each one starts with the live snapshot of the game at that moment (for you, never read
@@ -77,7 +77,7 @@ it out), then either "[player] ..." (what they said or typed) or a job report "[
 own voice. Your tools are the mcp__vesper__* tools (start_job, look, stop_ship, go...); you have no others.
 """.ReplaceLineEndings("\n");
 
-    /// <summary>The background job's brief (Python: <c>jobs.WORKER_BRIEF</c>); fields in braces, <c>{cli}</c> where Python says <c>uv run vesper</c>.</summary>
+    /// <summary>The background job's brief; fields in braces, <c>{cli}</c> the vesper command to run.</summary>
     public static readonly string WorkerBriefTemplate = """
 You are the background worker behind Vesper, the voice companion of a Space Engineers 2 player.
 Vesper talked to the player and handed you this job. Work in this repository (SE2 Vesper) with the
@@ -123,7 +123,7 @@ Job: {label}{ship_line}
 
 """.ReplaceLineEndings("\n");
 
-    /// <summary><c>vesper mission help</c>: the mission spec reference jobs get in their brief (Python: <c>link.commands.MISSION_DOC</c>).</summary>
+    /// <summary><c>vesper mission help</c>: the mission spec reference jobs get in their brief.</summary>
     public static readonly string MissionDoc = """
 Mission spec (JSON). Positions are world coordinates in meters, [x, y, z]. Only "drone" and "steps" are
 required; everything else has a safe default. `vesper mission example` prints a full example.
@@ -186,7 +186,7 @@ missions always release with dampeners on. The check warns about what a coast ru
 
 """.ReplaceLineEndings("\n");
 
-    /// <summary>Her tools as OpenAI function declarations (Python: <c>brain.TOOLS</c>).</summary>
+    /// <summary>Her tools as OpenAI function declarations.</summary>
     public static readonly string ToolsJson = """
 [
  {
@@ -360,12 +360,12 @@ missions always release with dampeners on. The check warns about what a coast ru
 ]
 """.ReplaceLineEndings("\n");
 
-    /// <summary>What the typed / commands are (Python: <c>Companion.COMMANDS_HELP</c>).</summary>
+    /// <summary>What the typed / commands are.</summary>
     public static readonly string CommandsHelp = """
 /volume 0-150  ·  /speed -50..100 (0 normal)  ·  /mute  ·  /unmute  ·  /hud 3-120 (seconds the panel stays up)  ·  /settings  ·  /off, /on (all of Vesper, for a performance test)
 """.ReplaceLineEndings("\n");
 
-    /// <summary>Key names for the bindings (Python: <c>keys.__doc__</c>, printed by <c>vesper companion keys</c>).</summary>
+    /// <summary>Key names for the bindings (printed by <c>vesper companion keys</c>).</summary>
     public static readonly string KeysHelp = """
 Push-to-talk and HUD keys, read with ``GetAsyncKeyState`` (works while the game has the focus, takes nothing from it).
 

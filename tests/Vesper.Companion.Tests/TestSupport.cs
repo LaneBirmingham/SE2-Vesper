@@ -84,7 +84,7 @@ public sealed class MemoryCredentials : ICredentialStore
     public bool Delete(string user) => Entries.Remove(user);
 }
 
-/// <summary>An HTTP endpoint answered in the test (Python's httpx.MockTransport).</summary>
+/// <summary>An HTTP endpoint answered in the test.</summary>
 public sealed class StubHandler(Func<JsonObject, HttpResponseMessage> answer) : HttpMessageHandler
 {
     public List<JsonObject> Bodies { get; } = [];

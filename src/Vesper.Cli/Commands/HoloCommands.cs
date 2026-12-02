@@ -5,7 +5,7 @@ using static Vesper.Cli.Commands.LinkText;
 namespace Vesper.Cli.Commands;
 
 /// <summary><c>vesper holo</c>: the holo table, a stylized hologram of the space around it with plans and missions
-/// on it (Python: link/commands.py).</summary>
+/// on it.</summary>
 internal static class HoloCommands
 {
     static readonly string[] StyleKeys = ["width", "opacity", "flicker", "label_scale", "scan_period", "radius", "height"];

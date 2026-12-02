@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Vesper.Core.Vrb;
 
-// VRage3 binary archive container ("VR3B", *.vrb). Python: se2_vesper/vrb/archive.py.
+// VRage3 binary archive container ("VR3B", *.vrb).
 //
 // Layout (little endian), reverse engineered from Keen.VRage.Library.Serialization.Binary.Archive (VRage.Library.dll):
 //
@@ -26,7 +26,7 @@ namespace Vesper.Core.Vrb;
 // Entry checksums are xxh64 of the on-disk (possibly compressed) bytes, seeded with the magic.
 // Compression: 0 = none, 1 = zlib, 2 = brotli.
 
-/// <summary>A broken or unsupported VR3B container (Python: <c>ArchiveError</c>).</summary>
+/// <summary>A broken or unsupported VR3B container (<c>--json</c> errors name it <c>ArchiveError</c>).</summary>
 public class ArchiveException(string message) : Exception(message);
 
 /// <summary>An assembly ("bundle") the archive's types come from, with its four part version.</summary>
@@ -35,7 +35,7 @@ public sealed class Bundle(string name, int[] version) : IEquatable<Bundle>
     public string Name { get; } = name;
     public int[] Version { get; } = version.Length == 4 ? version : throw new ArgumentException("a bundle version has four parts");
 
-    /// <summary>"2.3.0.2798", how Python prints it (<c>".".join(map(str, b.version))</c>).</summary>
+    /// <summary>"2.3.0.2798": the parts joined with dots.</summary>
     public string VersionString => string.Join('.', Version);
 
     public bool Equals(Bundle? other) => other is not null && other.Name == Name && other.Version.AsSpan().SequenceEqual(Version);
@@ -76,7 +76,7 @@ public sealed class RawArchive
     public int ChunkTableCompression { get; init; } = Archive.CompressionBrotli;
 }
 
-/// <summary>Reads and writes the VR3B container (Python: <c>read_archive</c>, <c>write_archive</c>, <c>is_archive</c>).</summary>
+/// <summary>Reads and writes the VR3B container.</summary>
 public static class Archive
 {
     public static ReadOnlySpan<byte> Magic => "VR3B"u8;
@@ -145,7 +145,7 @@ public static class Archive
         }
     }
 
-    /// <summary>Same settings as the Python (zlib level 6, brotli quality 9 with the default 22 bit window). The game
+    /// <summary>Same settings as earlier versions (zlib level 6, brotli quality 9 with the default 22 bit window). The game
     /// reads any valid stream; only the uncompressed payloads have to match byte for byte.</summary>
     public static byte[] Compress(ReadOnlySpan<byte> data, int kind)
     {
@@ -358,7 +358,7 @@ public static class Archive
 
 /// <summary>
 /// UTF-16LE strings as the archives store them, kept unit for unit: an unpaired surrogate survives the round trip
-/// (Python's codec refuses such a file instead; the game never writes one as far as we know).
+/// (the game never writes one as far as we know).
 /// </summary>
 internal static class Utf16
 {

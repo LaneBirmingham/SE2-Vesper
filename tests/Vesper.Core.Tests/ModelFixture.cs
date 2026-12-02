@@ -8,7 +8,7 @@ namespace Vesper.Core.Tests;
 [CollectionDefinition("Model", DisableParallelization = true)]
 public sealed class ModelCollection;
 
-/// <summary>Skipped without a Space Engineers 2 install (the Python tests' <c>catalog</c> fixture skips too).</summary>
+/// <summary>Skipped without a Space Engineers 2 install (the block catalog is built from its data).</summary>
 public sealed class CatalogFactAttribute : FactAttribute
 {
     public CatalogFactAttribute()
@@ -53,7 +53,7 @@ internal static class ModelEnv
     }
 
     /// <summary>A world save built from a fixture blueprint (an EntityBundle like savegame.vrb), plus autosave slots
-    /// {slot: ticks} holding copies (Python: conftest.make_world).</summary>
+    /// {slot: ticks} holding copies.</summary>
     public static string MakeWorld(string dataDir, string name = "Test World", string source = "Bullfrog SG-31 Grinder",
         IReadOnlyDictionary<int, long>? autosaves = null, long mainTicks = Ticks2026)
     {
@@ -82,8 +82,8 @@ internal static class ModelEnv
     }
 }
 
-/// <summary>An isolated SE2 user data folder holding copies of the fixture blueprints (Python: the <c>data_dir</c>
-/// fixture), and a game that is not running.</summary>
+/// <summary>An isolated SE2 user data folder holding copies of the fixture blueprints, and a game that is not
+/// running.</summary>
 public abstract class ModelTestBase : IDisposable
 {
     private readonly string? _oldDataDir = Environment.GetEnvironmentVariable("SE2_DATA_DIR");
