@@ -10,5 +10,8 @@
     <!-- The schema library the Python package ships too (linked, not copied, while both exist). -->
     <EmbeddedResource Include="..\se2_vesper\data\schema_library.typetable" Link="Data\schema_library.typetable"
                       LogicalName="Vesper.Core.schema_library.typetable" />
+    <!-- Toolbar actions per block (tools/GameMetadataExtractor writes it; Python reads the same file). -->
+    <EmbeddedResource Include="..\se2_vesper\data\game_metadata.json" Link="Data\game_metadata.json"
+                      LogicalName="Vesper.Core.game_metadata.json" />
   </ItemGroup>
 </Project>
