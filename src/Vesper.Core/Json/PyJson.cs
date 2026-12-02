@@ -68,6 +68,7 @@ public static class PyJson
                 case bool b: w.Write(b ? "true" : "false"); return;
                 case float f: w.Write(FloatStr(f)); return;
                 case double d: w.Write(FloatStr(d)); return;
+                case decimal m: w.Write(FloatStr((double)m)); return;
                 case JsonNode n: Node(n, level); return;
                 case JsonElement e: Element(e, level); return;
                 case IEnumerable<KeyValuePair<string, object?>> kv: Dict(kv.Select(x => ((object?)x.Key, x.Value)), level); return;
@@ -341,22 +342,37 @@ public static class PyJson
         return (digits.Length == 0 ? "0" : digits, decpt);
     }
 
-    /// <summary>Python's <c>repr(str)</c>, for messages that quote names the way the Python version does.</summary>
+    /// <summary>Python's <c>repr(str)</c>: single quotes unless the text has one and no double quote; what
+    /// <c>str.isprintable</c> rejects (controls, format characters, separators other than the space, unassigned,
+    /// private use, lone surrogates) as <c>\xhh</c>, <c>\uhhhh</c> or <c>\Uhhhhhhhh</c>.</summary>
     public static string ReprString(string s)
     {
         char q = s.Contains('\'') && !s.Contains('"') ? '"' : '\'';
         var sb = new StringBuilder(s.Length + 2).Append(q);
-        foreach (char c in s)
+        for (int i = 0; i < s.Length; i++)
         {
+            char c = s[i];
             if (c == q || c == '\\') sb.Append('\\').Append(c);
             else if (c == '\n') sb.Append("\\n");
             else if (c == '\r') sb.Append("\\r");
             else if (c == '\t') sb.Append("\\t");
-            else if (c < ' ' || c == '\x7f') sb.Append("\\x").Append(((int)c).ToString("x2", CultureInfo.InvariantCulture));
-            else sb.Append(c);
+            else if (Rune.TryGetRuneAt(s, i, out var r))
+            {
+                if (Printable(r)) sb.Append(s, i, r.Utf16SequenceLength);
+                else if (r.Value < 0x100) sb.Append("\\x").Append(r.Value.ToString("x2", CultureInfo.InvariantCulture));
+                else if (r.Value < 0x10000) sb.Append("\\u").Append(r.Value.ToString("x4", CultureInfo.InvariantCulture));
+                else sb.Append("\\U").Append(r.Value.ToString("x8", CultureInfo.InvariantCulture));
+                i += r.Utf16SequenceLength - 1;
+            }
+            else sb.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture)); // a lone surrogate
         }
         return sb.Append(q).ToString();
     }
+
+    static bool Printable(Rune r) => r.Value == ' ' || Rune.GetUnicodeCategory(r) is not (UnicodeCategory.Control
+        or UnicodeCategory.Format or UnicodeCategory.Surrogate or UnicodeCategory.PrivateUse
+        or UnicodeCategory.OtherNotAssigned or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator
+        or UnicodeCategory.SpaceSeparator);
 
     // ---------------------------------------------------------------------------------------------
     // loads
@@ -373,6 +389,31 @@ public static class PyJson
         p.SkipWs();
         if (p.Pos != s.Length) throw p.Fail("Extra data", p.Pos);
         return v;
+    }
+
+    /// <summary>JSON text as a System.Text.Json node, the way Python reads its files (a BOM is allowed). The companion
+    /// keeps its settings, replies and page data as nodes: they go to and come from System.Text.Json APIs (HTTP,
+    /// streams, the in-process link), while <see cref="Loads"/> is for values that must behave as Python's do.</summary>
+    public static JsonNode? Parse(string text) => JsonNode.Parse(text.TrimStart('﻿'));
+
+    /// <summary>The Python value of a node's scalar: str, bool, None, or an int/float as <c>json.loads</c> decides (a
+    /// number read from text is a float when it has a point or an exponent; one made in code keeps its .NET type,
+    /// double, float and decimal being floats).</summary>
+    public static object? Scalar(JsonValue v)
+    {
+        switch (v.GetValueKind())
+        {
+            case JsonValueKind.String: return v.GetValue<string>();
+            case JsonValueKind.True: return true;
+            case JsonValueKind.False: return false;
+            case JsonValueKind.Number:
+                if (v.TryGetValue<JsonElement>(out var el)) return ParseNumber(el.GetRawText());
+                if (v.TryGetValue<double>(out var d)) return d;
+                if (v.TryGetValue<float>(out var f)) return (double)f;
+                if (v.TryGetValue<decimal>(out var m)) return (double)m;
+                return ParseNumber(v.ToJsonString());
+            default: return null;
+        }
     }
 
     /// <summary>A JSON number token as Python reads it: int unless it has a fraction or exponent.</summary>

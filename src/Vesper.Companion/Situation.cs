@@ -34,8 +34,8 @@ public static class Situation
             if (v is JsonObject { Count: 0 }) continue;
             o[k] = v.DeepClone();
         }
-        if (Py.IsFloat(o["speed"])) o["speed"] = Py.Round(Py.Float(o["speed"]), 1);
-        if (Py.IsFloat(o["distance_home"])) o["distance_home"] = Py.Round(Py.Float(o["distance_home"]));
+        if (JsonNodeExt.IsFloat(o["speed"])) o["speed"] = Py.Round(Py.Float(o["speed"]), 1);
+        if (JsonNodeExt.IsFloat(o["distance_home"])) o["distance_home"] = Py.Round(Py.Float(o["distance_home"]));
         return o;
     }
 
@@ -50,7 +50,7 @@ public static class Situation
     }
 
     static double[] Vec(JsonNode? p) =>
-        p is JsonObject ? new[] { "x", "y", "z" }.Select(k => p.GetNum(k)).ToArray() : Py.Vec(p) ?? [];
+        p is JsonObject ? new[] { "x", "y", "z" }.Select(k => p.GetNum(k)).ToArray() : JsonNodeExt.Vec(p) ?? [];
 
     /// <summary>[x, y, z] rounded to meters, or "?".</summary>
     public static string Xyz(JsonNode? v) =>
@@ -100,10 +100,10 @@ public static class Situation
     {
         var s = Py.Truthy(r.Get("ship")) ? r.Get("ship") : new JsonObject();
         var t = Py.Truthy(s.Get("max_thrust")) ? s.Get("max_thrust") : JsonNode.Parse("""{"positive": [0, 0, 0], "negative": [0, 0, 0]}""");
-        var v = Py.Vec(Py.Truthy(s.Get("linear_velocity")) ? s.Get("linear_velocity") : new JsonArray(0, 0, 0)) ?? [0, 0, 0];
+        var v = JsonNodeExt.Vec(Py.Truthy(s.Get("linear_velocity")) ? s.Get("linear_velocity") : new JsonArray(0, 0, 0)) ?? [0, 0, 0];
         var speed = Math.Sqrt(v.Sum(x => x * x));
-        var pos = Py.Vec(t.Get("positive")) ?? [0, 0, 0];
-        var neg = Py.Vec(t.Get("negative")) ?? [0, 0, 0];
+        var pos = JsonNodeExt.Vec(t.Get("positive")) ?? [0, 0, 0];
+        var neg = JsonNodeExt.Vec(t.Get("negative")) ?? [0, 0, 0];
         var parts = new List<string>
         {
             $"ship {Py.Repr(s.Get("name"))} ({Py.Str(s.Get("id"))}): {Py.F(s.GetNum("mass") / 1000)} t, radius {Py.F(s.GetNum("radius"))} m, "

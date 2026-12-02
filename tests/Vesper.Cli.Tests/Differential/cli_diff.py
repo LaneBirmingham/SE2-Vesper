@@ -366,13 +366,20 @@ class Case:
     stdin: str | None = None
     expect: str | None = None  # why the two differ on purpose
     env: dict[str, str | None] = field(default_factory=dict)
+    # Blueprint and world commands: "fx" (the fixture blueprints and a made world) or "user" (a copy of the player's
+    # blueprints and saves) as SE2_DATA_DIR, shared by the read-only cases; `copy` gives the case its own copy of
+    # those paths instead (edit commands). `game`: the real install and a shared, prebuilt block catalog.
+    data: str | None = None
+    copy: tuple[str, ...] = ()
+    game: bool = False
 
     @property
     def name(self) -> str:
         extra = f" [{','.join(self.fixtures)}]" if self.fixtures else ""
         pipe = "" if self.answers is None else " (pipe)"
         cols = f" COLUMNS={self.env['COLUMNS']}" if "COLUMNS" in self.env else ""
-        return " ".join(self.args) + extra + pipe + cols
+        data = f" <{self.data}{' copy' if self.copy else ''}>" if self.data else ""
+        return " ".join(self.args) + extra + pipe + cols + data
 
 
 def parser_paths() -> list[list[str]]:
@@ -393,10 +400,237 @@ def parser_paths() -> list[list[str]]:
     return out
 
 
-BLUEPRINT_COMMANDS = {"blueprints", "worlds", "ships", "info", "blocks", "actions", "groups", "validate", "suggest", "apply",
-                      "group", "toolbar", "rename", "rename-grid", "rename-blueprint", "backups", "restore", "catalog",
-                      "spec-help"}
-NOT_WIRED = "the blueprint layer is not ported yet (WP3b): the C# stub says so"
+TICKS_2026 = 639310174531147591  # 2026-11-23 07:57 UTC in .NET ticks (conftest.TICKS_2026)
+OLD_STAMP = "20260101-120000"  # backups made by the fixtures, older than anything a run makes
+
+
+@dataclass
+class Sources:
+    """Built once: the data folders the blueprint cases read, the game install and a prebuilt catalog."""
+    base: Path
+    install: Path | None = None
+    cache: Path | None = None
+    fx: Path | None = None
+    user: Path | None = None
+    user_blueprints: list[str] = field(default_factory=list)
+    user_worlds: list[str] = field(default_factory=list)
+    user_ships: list[str] = field(default_factory=list)  # "<world>/<ship>" targets
+    specs: dict[str, str] = field(default_factory=dict)  # target -> suggested spec (JSON)
+
+
+SRC: Sources | None = None
+
+
+def _no_blobs(lower_too: bool):
+    # the per-version blob copies under .autosaves/.backups are never read; the world's own Blobs are (offloaded grids)
+    return lambda d, names: [n for n in names if n == "blobs" or (lower_too and n.lower() == "blobs")]
+
+
+def setup_sources(base: Path) -> Sources:
+    """Copies of the fixture blueprints (plus a made world) and of the player's blueprints and saves, the real game
+    install (read only) and its block catalog built once into a cache of our own. The player's files are only read."""
+    src = Sources(base)
+    saved = {k: os.environ.get(k) for k in ("SE2_INSTALL_DIR", "SE2_DATA_DIR", "SE2_VESPER_CACHE")}
+    try:
+        os.environ.pop("SE2_INSTALL_DIR", None)
+        from se2_vesper import paths
+        try:
+            src.install = paths.install_dir()
+        except (paths.NotFound, FileNotFoundError):
+            return src
+        src.cache = base / "cache"
+        os.environ["SE2_INSTALL_DIR"] = str(src.install)
+        os.environ["SE2_VESPER_CACHE"] = str(src.cache)
+        from se2_vesper.game.catalog import load_catalog
+        catalog = load_catalog()
+
+        src.fx = base / "fx"
+        shutil.copytree(REPO / "tests" / "fixtures" / "blueprints", src.fx / "AppData" / "Blueprints")
+        sys.path.insert(0, str(REPO / "tests"))
+        from conftest import make_world
+        make_world(src.fx, autosaves={3: TICKS_2026 - 10**9, 4: TICKS_2026 + 10**9})
+        make_world(src.fx, name="Grasshopper 1", source="Grasshopper 1")  # a world named like a blueprint
+
+        real = Path(os.environ.get("APPDATA", "")) / "SpaceEngineers2" / "AppData"
+        if (real / "Blueprints").is_dir() or (real / "SaveGames").is_dir():
+            src.user = base / "user"
+            for sub in ("Blueprints", "SaveGames"):
+                if (real / sub).is_dir():
+                    shutil.copytree(real / sub, src.user / "AppData" / sub, ignore=_no_blobs(False))
+            (src.user / "Temp" / "Logs").mkdir(parents=True)
+            os.environ["SE2_DATA_DIR"] = str(src.user)
+            from se2_vesper.blueprint import list_blueprints
+            from se2_vesper.spec import suggest_spec
+            from se2_vesper.world import World, list_worlds, open_target, world_ships
+            src.user_blueprints = [Path(b["path"]).name for b in list_blueprints()]
+            for w in list_worlds():
+                src.user_worlds.append(w["folder"])
+                try:
+                    world = World.resolve(w["folder"])
+                    ships = [s for s in world_ships(world, catalog)[4] if (s.controllers or s.groups) and not s.npc]
+                except Exception:  # noqa: BLE001 - a save the model cannot read is a case of its own
+                    continue
+                names = [s.name for s in ships]
+                src.user_ships += [f"{world.name}/{s.ref if names.count(s.name) > 1 else s.name}" for s in ships[:3]]
+            for target in src.user_blueprints + src.user_ships:
+                try:
+                    src.specs[target] = json.dumps(suggest_spec(open_target(target, catalog)), indent=2)
+                except Exception:  # noqa: BLE001
+                    pass
+        return src
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+def _source_root(name: str) -> Path:
+    assert SRC is not None
+    return {"fx": SRC.fx, "user": SRC.user}[name]  # type: ignore[return-value]
+
+
+def fx_spec(root: Path, target: str) -> None:
+    assert SRC is not None
+    (root / "spec.json").write_text(SRC.specs.get(target, "{}"), encoding="utf-8")
+
+
+def fx_bpbackup(root: Path, folder: str) -> None:
+    src = root / "data" / "AppData" / "Blueprints" / folder
+    shutil.copytree(src, root / "data" / "VesperBackups" / f"{folder}-{OLD_STAMP}")
+    shutil.copytree(src, root / "data" / "VesperBackups" / f"{folder}-20251231-235959")
+
+
+def fx_worldbackup(root: Path, world: str) -> None:
+    folder = root / "data" / "AppData" / "SaveGames" / world
+    dest = root / "data" / "VesperBackups" / "Worlds" / f"{world}-{OLD_STAMP}"
+    dest.mkdir(parents=True)
+    shutil.copy2(folder / "savegame.vrb", dest / "savegame.vrb")
+    (dest / "vesper-backup.json").write_text(json.dumps({
+        "world": world, "world_path": str(folder), "version": None, "file": str(folder / "savegame.vrb"),
+        "note": "made by the differential check", "created": "2026-01-01T12:00:00+00:00"}, indent=2), encoding="utf-8")
+
+
+def fx_badspec(root: Path) -> None:
+    (root / "bad.json").write_text("{\"groups\": [", encoding="utf-8")
+    (root / "unknown.json").write_text(json.dumps({"group": []}), encoding="utf-8")
+    (root / "list.json").write_text("[1, 2]", encoding="utf-8")
+    (root / "bom.json").write_bytes(b"\xef\xbb\xbf" + json.dumps({"rename_blueprint": "BOM Name"}).encode())
+    (root / "ambiguous.json").write_text(json.dumps({"toolbars": [{"slots": [
+        {"slot": "1.2", "block": "type=connector grid=0", "action": "Enabled"}]}]}), encoding="utf-8")
+
+
+def fx_owncache(root: Path) -> None:
+    assert SRC is not None and SRC.cache is not None
+    shutil.copytree(SRC.cache, root / "cache")
+
+
+FIXTURES_WITH_ARG: dict[str, Callable[[Path, str], None]] = {"spec": fx_spec, "bpbackup": fx_bpbackup, "worldbackup": fx_worldbackup}
+FIXTURES.update({"badspec": fx_badspec, "owncache": fx_owncache})
+
+
+def model_cases() -> list[Case]:
+    """The blueprint and world commands, on the fixtures and on a copy of the player's own files."""
+    if SRC is None or SRC.install is None:
+        return []
+    c: list[Case] = []
+    BULL, HOP = "Bullfrog SG-31 Grinder", "Grasshopper 1"
+    GRASS_SPEC = str(REPO / "tests" / "fixtures" / "grasshopper_spec.json")
+
+    def ro(args: list[str], data: str = "fx", json_too: bool = False, **kw: Any) -> None:
+        c.append(Case(args, data=data, game=True, **kw))
+        if json_too:
+            c.append(Case(["--json", *args], data=data, game=True, **kw))
+
+    # read commands on the fixtures
+    for args in (["blueprints"], ["worlds"], ["ships", "Test World"], ["ships", "Test World", "--all"], ["catalog", "thrust"],
+                 ["catalog", "zzzz-nothing"], ["spec-help"], ["backups", "bullfrog"], ["backups", "Test World"]):
+        ro(args, json_too=True)
+    ro(["catalog"])
+    for bp in ("bullfrog", "Grasshopper", HOP, "Test World/Bullfrog", "world:Grasshopper 1/Grasshopper", "Test World/Salvage Yard"):
+        for args in (["info", bp], ["blocks", bp], ["blocks", bp, "--all"], ["blocks", bp, "family=Thrusters"], ["blocks", bp, "thrust=up"],
+                     ["blocks", bp, "type=light,battery grid=0"], ["groups", bp], ["validate", bp], ["toolbar", "show", bp],
+                     ["toolbar", "show", bp, "--controller", "all", "--empty"], ["toolbar", "show", bp, "--page", "2"],
+                     ["actions", bp], ["actions", bp, "type=landing"], ["actions", bp, "--group", "Lights"], ["suggest", bp],
+                     ["suggest", bp, "--no-notes"], ["suggest", bp, "--include-grouped", "--grid", "0"]):
+            ro(args, json_too=args[0] in ("info", "blocks", "groups", "toolbar", "actions"))
+    for args in (["info", "Nowhere"], ["info", "Test World/Nobody"], ["info", "world:Nowhere/x"], ["ships", "Nowhere"],
+                 ["blocks", "bullfrog", "bogus=1"], ["actions", "bullfrog", "name=zzz"], ["toolbar", "show", "bullfrog", "--controller", "zzz"],
+                 ["suggest", "bullfrog", "--grid", "9"], ["backups", "Nowhere"], ["restore", "Grasshopper"], ["restore", "Test World"]):
+        ro(args, json_too=True)
+    ro(["suggest", "bullfrog", "-o", "out.json"])
+    # no install: the catalog warning, and what still works without it
+    for args in (["info", "bullfrog"], ["catalog"], ["blocks", "bullfrog"]):
+        c.append(Case(args, data="fx"))
+    c.append(Case(["catalog", "--rebuild", "zzzz-nothing"], ("owncache",), data="fx", game=True, env={"SE2_VESPER_CACHE": "{root}/cache"}))
+
+    # edit commands on copies of the fixtures
+    bps = ("AppData/Blueprints",)
+    edits = [
+        ["group", "set", "bullfrog", "Lift", "thrust=up"], ["group", "add", "bullfrog", "Lights", "type=light"],
+        ["group", "add", "bullfrog", "Power/Batteries", "family=Batteries", "--grid", "0"],
+        ["group", "remove", "Grasshopper", "Lights", "type=spotlight"], ["group", "delete", "Grasshopper", "Lights/Spot"],
+        ["group", "rename", "Grasshopper", "Lights", "Lamps"], ["group", "delete", "bullfrog", "Nothing"],
+        ["toolbar", "set", "bullfrog", "1.2", "--group", "Lights", "--action", "Powerable.Enabled"],
+        ["toolbar", "set", "bullfrog", "1.3", "--block", "type=connector grid=0", "--action", "Connector.Connect"],
+        ["toolbar", "set", "bullfrog", "1.4", "--tool", "type=drill"],
+        ["toolbar", "set", "bullfrog", "2.10", "--group", "Lights", "--action", "Powerable.Enabled", "--kind", "set", "--value", "off"],
+        ["toolbar", "set", "bullfrog", "1.3", "--group", "Lift", "--action", "ControlPanelThrustOverride", "--value", "150"],
+        ["toolbar", "set", "bullfrog", "1.2", "--group", "Lights", "--block", "type=light"],
+        ["toolbar", "clear", "Grasshopper", "1.1", "1.2"], ["toolbar", "clear", "Grasshopper", "--page", "1", "--page", "2"],
+        ["toolbar", "clear", "Grasshopper"],
+        ["rename", "bullfrog", "family=Thrusters grid=0", "Thruster {thrust} {n}"], ["rename", "bullfrog", "type=light", "Lamp {n} ({type})"],
+        ["rename-grid", "bullfrog", "0", "Bullfrog Mk2"], ["rename-grid", "bullfrog", "main", "Main"], ["rename-grid", "bullfrog", "7", "x"],
+        ["rename-blueprint", "Grasshopper", "Vesper Hopper é"],
+        ["apply", HOP, GRASS_SPEC], ["apply", HOP, GRASS_SPEC, "--dry-run"], ["apply", HOP, GRASS_SPEC, "--no-backup"],
+        ["apply", HOP, GRASS_SPEC, "--out", "Hopper 2", "--name", "Hopper Two"], ["apply", HOP, GRASS_SPEC, "--out", "Grasshopper 1"],
+        ["apply", "bullfrog", "bad.json"], ["apply", "bullfrog", "unknown.json"], ["apply", "bullfrog", "bom.json"],
+        ["apply", "bullfrog", "ambiguous.json"], ["apply", "bullfrog", "missing.json"],
+    ]
+    for args in edits:
+        c.append(Case(args, ("badspec",), data="fx", copy=bps, game=True))
+        c.append(Case(["--json", *args], ("badspec",), data="fx", copy=bps, game=True))
+    c.append(Case(["apply", "bullfrog", "-"], data="fx", copy=bps, game=True,
+                  stdin=json.dumps({"renames": [{"select": "type=light", "name": "Light {n}"}]})))
+    c.append(Case(["apply", "bullfrog", "-"], data="fx", copy=bps, game=True, stdin="not json"))
+    for args in (["backups", "bullfrog"], ["restore", "bullfrog"], ["--json", "restore", "bullfrog"],
+                 ["restore", "bullfrog", f"data/VesperBackups/{BULL}-20251231-235959"], ["restore", "bullfrog", "nowhere"]):
+        c.append(Case(args, (f"bpbackup:{BULL}",), data="fx", copy=bps, game=True))
+
+    # edit commands on a copy of the made world
+    tw = ("AppData/SaveGames/Test World", "Temp")
+    for args in (["apply", "Test World/Bullfrog", GRASS_SPEC], ["rename-grid", "Test World/Bullfrog", "main", "Renamed"],
+                 ["group", "set", "Test World/Bullfrog", "Batteries", "family=Batteries"], ["rename-blueprint", "Test World/Bullfrog", "x"],
+                 ["apply", "Test World/Bullfrog", GRASS_SPEC, "--dry-run"], ["apply", "Test World/Bullfrog", GRASS_SPEC, "--out", "Copy"],
+                 ["toolbar", "set", "world:Test World/Salvage Yard", "1.1", "--group", "Lights", "--action", "Powerable.Enabled"]):
+        c.append(Case(args, data="fx", copy=tw, game=True))
+        c.append(Case(["--json", *args], data="fx", copy=tw, game=True))
+    for args in (["backups", "Test World"], ["backups", "Test World/Bullfrog"], ["restore", "Test World/Bullfrog"],
+                 ["--json", "restore", "Test World"], ["restore", "Test World", f"data/VesperBackups/Worlds/Test World-{OLD_STAMP}"]):
+        c.append(Case(args, ("worldbackup:Test World",), data="fx", copy=tw, game=True))
+
+    # the player's own blueprints and worlds (copies)
+    if SRC.user is not None:
+        ro(["blueprints"], "user", json_too=True)
+        ro(["worlds"], "user", json_too=True)
+        for bp in SRC.user_blueprints:
+            for args in (["info", bp], ["blocks", bp], ["groups", bp], ["toolbar", "show", bp, "--controller", "all"], ["validate", bp],
+                         ["suggest", bp], ["actions", bp]):
+                ro(args, "user", json_too=args[0] == "info")
+            c.append(Case(["apply", bp, "spec.json"], (f"spec:{bp}",), data="user", copy=bps, game=True))
+            c.append(Case(["rename-blueprint", bp, "Vesper Test Name"], data="user", copy=bps, game=True))
+        for w in SRC.user_worlds:
+            ro(["ships", w], "user", json_too=True)
+            ro(["ships", w, "--all"], "user")
+        for ship in SRC.user_ships:
+            for args in (["info", ship], ["blocks", ship], ["groups", ship], ["toolbar", "show", ship], ["validate", ship], ["suggest", ship]):
+                ro(args, "user", json_too=args[0] == "info")
+            world = ship.split("/", 1)[0]
+            wcopy = (f"AppData/SaveGames/{world}", "Temp")
+            c.append(Case(["apply", ship, "spec.json"], (f"spec:{ship}",), data="user", copy=wcopy, game=True))
+            c.append(Case(["--json", "rename-grid", ship, "main", "Vesper Renamed"], data="user", copy=wcopy, game=True))
+    return c
 
 
 def cases() -> list[Case]:
@@ -425,9 +659,10 @@ def cases() -> list[Case]:
                  ["mission", "--json", "status", "--bogus"], ["perf", "on", "--every"]):
         c.append(Case(args))
 
-    # the blueprint commands parse like Python's but are not wired yet
+    # the blueprint commands with no game install and no saves
     for args in (["blueprints"], ["worlds"], ["info", "x"], ["--json", "catalog"], ["spec-help"]):
-        c.append(Case(args, expect=NOT_WIRED))
+        c.append(Case(args))
+    c += model_cases()
 
     # no game: the pipe is not there
     no_game = [
@@ -562,6 +797,10 @@ class Run:
     requests: list[Any]
 
 
+def _fingerprint(root: Path) -> list[tuple[str, int, int]]:
+    return [(p.relative_to(root).as_posix(), p.stat().st_size, p.stat().st_mtime_ns) for p in sorted(root.rglob("*")) if p.is_file()]
+
+
 def snapshot(root: Path) -> dict[str, bytes]:
     return {p.relative_to(root).as_posix(): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
 
@@ -570,14 +809,28 @@ def run_one(case: Case, cmd: list[str], root: Path, pipe: str) -> Run:
     if root.exists():
         shutil.rmtree(root)
     root.mkdir(parents=True)
+    data = root / "data"
+    if case.data and not case.copy:
+        data = _source_root(case.data)
+    for rel in case.copy:
+        src = _source_root(case.data) / rel  # type: ignore[arg-type]
+        if src.is_dir():
+            shutil.copytree(src, data / rel, ignore=_no_blobs(True))
     for f in case.fixtures:
-        FIXTURES[f](root)
+        name, _, arg = f.partition(":")
+        if arg:
+            FIXTURES_WITH_ARG[name](root, arg)
+        else:
+            FIXTURES[f](root)
     env = dict(os.environ)
     env.update({
-        "SE2_INSTALL_DIR": str(root / "install"), "SE2_DATA_DIR": str(root / "data"), "SE2_VESPER_LINK": str(root / "runtime"),
+        "SE2_INSTALL_DIR": str(root / "install"), "SE2_DATA_DIR": str(data), "SE2_VESPER_LINK": str(root / "runtime"),
         "SE2_VESPER_PLUGIN": str(root / "Deploy"), "SE2_VESPER_CACHE": str(root / "cache"), "SE2_VESPER_HOME": str(root / "home"),
         "SE2_VESPER_PIPE": pipe, "COLUMNS": "80",
     })
+    if case.game and SRC is not None and SRC.install is not None:
+        env["SE2_INSTALL_DIR"] = str(SRC.install)
+        env["SE2_VESPER_CACHE"] = str(SRC.cache)
     for k in ("PYTHONIOENCODING", "PYTHONUTF8", "VIRTUAL_ENV"):
         env.pop(k, None)
     for k, v in case.env.items():
@@ -622,18 +875,60 @@ def _sent_timeout_dropped(requests: list[Any]) -> list[Any]:
     return out
 
 
+import re  # noqa: E402
+
+# Backups are named and stamped with the time they were made, which differs between the two runs: their digits are
+# masked (the shape stays, so a different format still shows).
+_STAMP = re.compile(rb"\d{8}-\d{6}(-\d+)?")
+_ISO = re.compile(rb"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?([+-]\d{2}:\d{2}|Z)?")
+_DIGIT = re.compile(rb"\d")
+RECOMPRESSED: list[str] = []  # files whose bytes differ but whose decoded content is the same (brotli)
+
+
+def norm(b: bytes) -> bytes:
+    def mask(m: re.Match[bytes]) -> bytes:
+        return _DIGIT.sub(b"9", m.group(0))
+
+    return _STAMP.sub(mask, _ISO.sub(mask, b))
+
+
+def norm_files(files: dict[str, bytes]) -> dict[str, bytes]:
+    return {norm(k.encode()).decode(): (v if k.endswith(".vrb") else norm(v)) for k, v in files.items()}
+
+
+def vrb_same(a: bytes, b: bytes) -> bool:
+    """Same archive content (header, type table, decoded value), whatever the compressed bytes."""
+    from se2_vesper.vrb import decode
+    from se2_vesper.vrb.jsonview import to_json
+
+    def content(data: bytes) -> str:
+        d = decode(data)
+        return json.dumps([d.root_type_name, [(x.name, list(x.version)) for x in d.bundles],
+                           to_json(d.model, d.root_schema, d.root)], default=str)
+
+    try:
+        return content(a) == content(b)
+    except Exception:  # noqa: BLE001 - not an archive both can read: the bytes decide
+        return False
+
+
 def compare(py: Run, cs: Run) -> list[str]:
     problems = []
     if py.code != cs.code:
         problems.append(f"exit code: python {py.code}, c# {cs.code}")
     for label, a, b in (("stdout", py.out, cs.out), ("stderr", py.err, cs.err)):
+        a, b = norm(a), norm(b)
         if a != b:
             problems.append(diff(a, b, label) or f"{label}: bytes differ ({a[:80]!r} vs {b[:80]!r})")
-    if py.files.keys() != cs.files.keys():
-        problems.append(f"files: only python {sorted(py.files.keys() - cs.files.keys())}, only c# {sorted(cs.files.keys() - py.files.keys())}")
-    for k in sorted(py.files.keys() & cs.files.keys()):
-        if py.files[k] != cs.files[k]:
-            problems.append(diff(py.files[k], cs.files[k], k) or f"file {k}: bytes differ")
+    pf, cf = norm_files(py.files), norm_files(cs.files)
+    if pf.keys() != cf.keys():
+        problems.append(f"files: only python {sorted(pf.keys() - cf.keys())}, only c# {sorted(cf.keys() - pf.keys())}")
+    for k in sorted(pf.keys() & cf.keys()):
+        if pf[k] != cf[k]:
+            if k.endswith(".vrb") and vrb_same(pf[k], cf[k]):
+                RECOMPRESSED.append(k)
+                continue
+            problems.append(diff(pf[k], cf[k], k) if not k.endswith(".vrb") else f"file {k}: archives differ")
     if py.requests != _sent_timeout_dropped(cs.requests):
         problems.append("requests:\n  python " + json.dumps(py.requests) + "\n  c#     " + json.dumps(cs.requests))
     return problems
@@ -646,6 +941,8 @@ def main() -> int:
     ap.add_argument("-k", help="only cases whose name contains this")
     ap.add_argument("-v", action="store_true", help="also show the expected differences")
     ap.add_argument("--jobs", type=int, default=8)
+    ap.add_argument("--show", action="store_true", help="print what the Python run printed, for every case")
+    ap.add_argument("--no-model", action="store_true", help="skip the blueprint and world cases (no copies, no catalog)")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # the diffs hold any text the commands print
     if sys.platform != "win32":
@@ -656,8 +953,14 @@ def main() -> int:
     if py_cmd is None or not Path(a.exe).exists():
         print(f"skipped: needs uv and {a.exe} (dotnet build src/Vesper.Cli)")
         return 0
-    todo = [c for c in cases() if not a.k or a.k in c.name]
     base = Path(tempfile.mkdtemp(prefix="vesper-diff-"))
+    global SRC
+    if not a.no_model:
+        SRC = setup_sources(base / "sources")
+        if SRC.install is None:
+            print("note: no Space Engineers 2 install: the blueprint and world cases are skipped")
+    shared = {k: _fingerprint(p) for k, p in (("fx", SRC and SRC.fx), ("user", SRC and SRC.user)) if p}
+    todo = [c for c in cases() if not a.k or a.k in c.name]
     stamp = f"{os.getpid()}-{int(time.time())}"
 
     def go(i: int, case: Case) -> tuple[Case, list[str]]:
@@ -666,12 +969,17 @@ def main() -> int:
         try:
             py = run_one(case, py_cmd, root, pipe)
             cs = run_one(case, [a.exe], root, pipe)
+            if a.show:
+                print(f"--- vesper {case.name}: exit {py.code}" + chr(10) + text(py.out) + text(py.err), flush=True)
             return case, compare(py, cs)
         except Exception as e:  # a harness failure is a difference too
             return case, [f"harness: {type(e).__name__}: {e}"]
 
     with ThreadPoolExecutor(a.jobs) as pool:
         results = list(pool.map(lambda t: go(*t), enumerate(todo)))
+    for k, before in shared.items():
+        if _fingerprint(_source_root(k)) != before:
+            results.append((Case([f"<{k} data changed by a read-only case>"]), [f"the shared {k} data changed"]))
     shutil.rmtree(base, ignore_errors=True)
 
     same = [c for c, p in results if not p]
@@ -688,6 +996,18 @@ def main() -> int:
             for x in p:
                 print("  " + x.replace("\n", "\n  ").rstrip())
     print(f"{len(results)} cases: {len(same)} identical, {len(expected)} different as expected, {len(unexpected)} different")
+    groups = {}
+    for c, p in results:
+        if c.data:
+            g = groups.setdefault((c.data, bool(c.copy)), [0, 0])
+            g[0] += 1
+            g[1] += not p
+    for (data, edit), (n, ok) in sorted(groups.items()):
+        where = "the fixtures" if data == "fx" else "copies of the player's files"
+        print(f"  blueprint/world {'edits' if edit else 'reads'} on {where}: {ok} of {n} identical")
+    if RECOMPRESSED:
+        print(f"  {len(RECOMPRESSED)} written archives compressed to other bytes, same content: "
+              + ", ".join(sorted(set(RECOMPRESSED))[:5]))
     for c in matched_expected:
         print(f"  note: expected a difference but got none: {c.name}")
     return 1 if unexpected else 0

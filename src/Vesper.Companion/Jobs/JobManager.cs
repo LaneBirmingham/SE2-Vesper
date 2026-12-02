@@ -225,7 +225,7 @@ public sealed class JobManager
             {
                 job.State = "failed";
                 job.Activity = "failed";
-                job.Report = $"{Py.ErrorName(e)}: {e.Message}";
+                job.Report = $"{ErrorNames.Of(e)}: {e.Message}";
             }
         }
         finally

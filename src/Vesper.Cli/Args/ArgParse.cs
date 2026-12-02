@@ -18,8 +18,8 @@ public enum ArgKind { Store, StoreTrue, Append, Help, Version, Parsers }
 /// <summary>What converts a command line string (Python's <c>type=</c>); null: the string itself.</summary>
 public sealed record ArgType(string Name, Func<string, object> Convert)
 {
-    public static readonly ArgType Float = new("float", s => PyNumbers.ParseFloat(s));
-    public static readonly ArgType Int = new("int", s => PyNumbers.ParseInt(s));
+    public static readonly ArgType Float = new("float", s => Py.ParseFloat(s));
+    public static readonly ArgType Int = new("int", s => Py.ParseInt(s));
 }
 
 /// <summary>One argument (Python: <c>Action</c>).</summary>
@@ -597,7 +597,7 @@ public sealed class ArgParser
         {
             return action.Type.Convert(s);
         }
-        catch (FormatException)
+        catch (Exception e) when (e is PyValueError or PyTypeError)
         {
             throw new ArgumentError(action, $"invalid {action.Type.Name} value: {PyJson.ReprString(s)}");
         }
@@ -607,7 +607,7 @@ public sealed class ArgParser
     {
         if (action.Choices is null) return;
         if (value is string v && action.Choices.Contains(v)) return;
-        var str = PyNumbers.Str(value);
+        var str = Py.Str(value);
         var choices = string.Join(", ", action.Choices.Select(c => PyJson.ReprString(c)));
         throw new ArgumentError(action, $"invalid choice: {PyJson.ReprString(str)} (choose from {choices})");
     }
@@ -656,44 +656,4 @@ public sealed class ArgParser
         io.Err.Write($"{Prog}: error: {message}\n");
         throw new ParserExit(2);
     }
-}
-
-/// <summary>Python's <c>float()</c> and <c>int()</c> on command line strings, and <c>str()</c> of what they give.</summary>
-public static class PyNumbers
-{
-    static readonly Regex FloatSyntax = new(
-        @"^[+-]?(?:(?:\d(?:_?\d)*)?\.\d(?:_?\d)*|\d(?:_?\d)*\.?)(?:[eE][+-]?\d(?:_?\d)*)?$", RegexOptions.CultureInvariant);
-
-    static readonly Regex IntSyntax = new(@"^[+-]?\d(?:_?\d)*$", RegexOptions.CultureInvariant);
-
-    public static double ParseFloat(string s)
-    {
-        var t = s.Trim();
-        switch (t.ToLowerInvariant())
-        {
-            case "inf" or "+inf" or "infinity" or "+infinity": return double.PositiveInfinity;
-            case "-inf" or "-infinity": return double.NegativeInfinity;
-            case "nan" or "+nan" or "-nan": return double.NaN;
-        }
-        if (!FloatSyntax.IsMatch(t)) throw new FormatException($"could not convert string to float: {PyJson.ReprString(s)}");
-        return double.Parse(t.Replace("_", ""), NumberStyles.Float, CultureInfo.InvariantCulture);
-    }
-
-    public static long ParseInt(string s)
-    {
-        var t = s.Trim();
-        if (!IntSyntax.IsMatch(t)) throw new FormatException($"invalid literal for int() with base 10: {PyJson.ReprString(s)}");
-        return long.Parse(t.Replace("_", ""), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
-    }
-
-    /// <summary><c>str(value)</c> for parsed arguments.</summary>
-    public static string Str(object? v) => v switch
-    {
-        null => "None",
-        string s => s,
-        double d => PyJson.FloatRepr(d),
-        long l => l.ToString(CultureInfo.InvariantCulture),
-        bool b => b ? "True" : "False",
-        _ => v.ToString() ?? "",
-    };
 }

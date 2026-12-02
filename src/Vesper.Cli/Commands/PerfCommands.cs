@@ -102,53 +102,53 @@ public static class PerfCommands
     public static string Describe(object? st)
     {
         var lines = new List<string>();
-        var link = Py.Opt(st, "link");
+        var link = Py.Get(st, "link");
         if (link is null)
         {
-            lines.Add($"game: {Py.Str(Py.Opt(st, "link_error", "not connected"))}");
+            lines.Add($"game: {Py.Str(Py.Get(st, "link_error", "not connected"))}");
         }
         else
         {
-            var f = Py.Opt(link, "features");
+            var f = Py.Get(link, "features");
             lines.Add("in game: " + (Py.Truthy(f)
-                ? $"holo {(Py.Truthy(Py.Opt(f, "holo")) ? "on" : "OFF")}, HUD {(Py.Truthy(Py.Opt(f, "hud")) ? "on" : "OFF")}"
+                ? $"holo {(Py.Truthy(Py.Get(f, "holo")) ? "on" : "OFF")}, HUD {(Py.Truthy(Py.Get(f, "hud")) ? "on" : "OFF")}"
                 : "holo and HUD on (this plugin build has no switches yet)"));
-            var pace = Py.Or(Py.Opt(link, "pace"), new JsonDict());
+            var pace = Py.Or(Py.Get(link, "pace"), new JsonDict());
             foreach (var (key, name) in new[] { ("frame", "game frames"), ("tick", "world ticks") })
             {
-                if (Py.Opt(pace, key) is not { } p || !Py.Truthy(p)) continue;
-                lines.Add($"  {name,-12} {Py.F(Py.Get(p, "per_second"), 6, 1)}/s  avg {Py.F(Py.Get(p, "avg_ms"), 6, 2)} ms  worst {Py.F(Py.Get(p, "max_ms"), 6, 1)} ms"
-                          + $"  hitches >50 ms {Py.Str(Py.Get(p, "over50_ms"))}, >100 ms {Py.Str(Py.Get(p, "over100_ms"))}");
+                if (Py.Get(pace, key) is not { } p || !Py.Truthy(p)) continue;
+                lines.Add($"  {name,-12} {Py.F(Py.Item(p, "per_second"), 6, 1)}/s  avg {Py.F(Py.Item(p, "avg_ms"), 6, 2)} ms  worst {Py.F(Py.Item(p, "max_ms"), 6, 1)} ms"
+                          + $"  hitches >50 ms {Py.Str(Py.Item(p, "over50_ms"))}, >100 ms {Py.Str(Py.Item(p, "over100_ms"))}");
             }
-            var perf = Py.Or(Py.Opt(link, "perf"), new JsonDict());
-            var (tick, hud, holo) = (Py.Opt(perf, "tick"), Py.Opt(perf, "hud.frame"), Py.Opt(perf, "holo.frame"));
+            var perf = Py.Or(Py.Get(link, "perf"), new JsonDict());
+            var (tick, hud, holo) = (Py.Get(perf, "tick"), Py.Get(perf, "hud.frame"), Py.Get(perf, "holo.frame"));
             var cost = new List<string>();
-            if (Py.Truthy(tick)) cost.Add($"per tick avg {Py.F(Py.Get(tick, "avg_ms"), 3)} ms, worst {Py.F(Py.Get(tick, "max_ms"), 1)} ms");
-            if (Py.Truthy(hud)) cost.Add($"HUD per frame {Py.F(Py.Get(hud, "avg_ms"), 3)} ms");
-            if (Py.Truthy(holo)) cost.Add($"hologram per frame {Py.F(Py.Get(holo, "avg_ms"), 3)} ms, worst {Py.F(Py.Get(holo, "max_ms"), 1)} ms");
+            if (Py.Truthy(tick)) cost.Add($"per tick avg {Py.F(Py.Item(tick, "avg_ms"), 3)} ms, worst {Py.F(Py.Item(tick, "max_ms"), 1)} ms");
+            if (Py.Truthy(hud)) cost.Add($"HUD per frame {Py.F(Py.Item(hud, "avg_ms"), 3)} ms");
+            if (Py.Truthy(holo)) cost.Add($"hologram per frame {Py.F(Py.Item(holo, "avg_ms"), 3)} ms, worst {Py.F(Py.Item(holo, "max_ms"), 1)} ms");
             if (cost.Count > 0) lines.Add("  Vesper's own work (last 10 s): " + string.Join("; ", cost));
-            if (Py.Opt(link, "gc") is { } gc && Py.Truthy(gc))
+            if (Py.Get(link, "gc") is { } gc && Py.Truthy(gc))
             {
-                var n = Add(Add(Py.Get(gc, "gen0"), Py.Get(gc, "gen1")), Py.Get(gc, "gen2"));
-                lines.Add($"  game memory clean-ups (.NET GC, last 10 s): {Py.Str(n)} ({Py.Str(Py.Get(gc, "gen2"))} full), {Py.Str(Py.Get(gc, "pause_ms"))} ms "
-                          + $"paused in all; the latest one paused the game {Py.Str(Py.Get(gc, "max_pause_ms"))} ms");
+                var n = Add(Add(Py.Item(gc, "gen0"), Py.Item(gc, "gen1")), Py.Item(gc, "gen2"));
+                lines.Add($"  game memory clean-ups (.NET GC, last 10 s): {Py.Str(n)} ({Py.Str(Py.Item(gc, "gen2"))} full), {Py.Str(Py.Item(gc, "pause_ms"))} ms "
+                          + $"paused in all; the latest one paused the game {Py.Str(Py.Item(gc, "max_pause_ms"))} ms");
             }
         }
-        var comp = Py.Or(Py.Opt(st, "companion"), new JsonDict());
-        if (Py.Truthy(Py.Opt(comp, "pid")))
+        var comp = Py.Or(Py.Get(st, "companion"), new JsonDict());
+        if (Py.Truthy(Py.Get(comp, "pid")))
         {
-            var cpu = Py.Opt(comp, "cpu_percent") is { } c ? $", {Py.F(c)}% of one core" : "";
-            lines.Add($"companion: {(Py.Truthy(Py.Opt(comp, "paused")) ? "OFF (paused)" : "on")}{cpu}");
+            var cpu = Py.Get(comp, "cpu_percent") is { } c ? $", {Py.F(c)}% of one core" : "";
+            lines.Add($"companion: {(Py.Truthy(Py.Get(comp, "paused")) ? "OFF (paused)" : "on")}{cpu}");
         }
         else
         {
-            lines.Add("companion: not running" + (Py.Truthy(Py.Opt(comp, "paused")) ? " (set to off for when it starts)" : ""));
+            lines.Add("companion: not running" + (Py.Truthy(Py.Get(comp, "paused")) ? " (set to off for when it starts)" : ""));
         }
         return string.Join("\n", lines);
     }
 
     // Python's + on JSON numbers: ints stay ints
-    static object? Add(object? a, object? b) => a is long x && b is long y ? (object)(x + y) : Py.Num(a) + Py.Num(b);
+    static object? Add(object? a, object? b) => a is long x && b is long y ? (object)(x + y) : Py.AsDouble(a) + Py.AsDouble(b);
 
     static void Perf(ArgValues a, Cli cli)
     {

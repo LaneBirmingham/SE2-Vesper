@@ -63,7 +63,7 @@ internal sealed class SettingsApi(CompanionHost host)
                 _ => Err(404, "no such call"),
             };
         }
-        catch (Exception e) when (e is ArgumentException or FormatException or JsonException or InvalidOperationException)
+        catch (Exception e) when (e is ArgumentException or FormatException or PyValueError or PyTypeError or JsonException or InvalidOperationException)
         {
             return Err(400, e.Message);
         }
@@ -73,7 +73,7 @@ internal sealed class SettingsApi(CompanionHost host)
         }
         catch (Exception e)
         {
-            return Err(500, $"{Py.ErrorName(e)}: {e.Message}");
+            return Err(500, $"{ErrorNames.Of(e)}: {e.Message}");
         }
     }
 
@@ -415,7 +415,7 @@ internal sealed class SettingsApi(CompanionHost host)
         }
         catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            var why = e is OperationCanceledException ? "no answer within 30 s" : $"{Py.ErrorName(e)}: {e.Message}";
+            var why = e is OperationCanceledException ? "no answer within 30 s" : $"{ErrorNames.Of(e)}: {e.Message}";
             return new JsonObject { ["ok"] = false, ["message"] = Scrub(Py.Head(why, 400)), ["seconds"] = Py.Round(sw.Elapsed.TotalSeconds, 1) };
         }
         finally

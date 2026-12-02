@@ -3,7 +3,8 @@
 # companion app. Output: dist\SE2Vesper_v<version>.zip
 #
 #   SE2Vesper.Loader.dll   what the game loads (guards the game's start), SE2Vesper.dll the plugin, 0Harmony.dll
-#   Vesper.Companion.dll   Vesper herself inside the plugin, with Vesper.Voice.dll, NAudio and sherpa-onnx (+ natives)
+#   Vesper.Companion.dll   Vesper herself inside the plugin, with Vesper.Voice.dll, Vesper.Core.dll (blueprint, world
+#                          and Python-behaviour helpers), NAudio and sherpa-onnx (+ natives)
 #   VesperHolo\           the Vesper Holo Table block (a content project the plugin adds at startup)
 #   launch.cmd/.ps1        double-click: sets the companion up the first time, starts her and the game
 #   setup.ps1              the companion's setup (uv, Python, packages, how she talks, models), rerunnable
@@ -60,8 +61,8 @@ Copy-Item (Join-Path $plugin "bin\Release\SE2Vesper.dll") $stage
 Copy-Item (Join-Path $plugin "bin\Release\0Harmony.dll") $stage
 Copy-Item (Join-Path $plugin "Loader\bin\Release\SE2Vesper.Loader.dll") $stage
 # Vesper herself runs inside the plugin: her assemblies, NAudio and sherpa-onnx (with its native libraries)
-foreach ($f in "Vesper.Companion.dll", "Vesper.Voice.dll", "NAudio.Core.dll", "NAudio.Wasapi.dll", "System.Numerics.Tensors.dll",
-               "sherpa-onnx.dll", "sherpa-onnx-c-api.dll", "onnxruntime.dll") {
+foreach ($f in "Vesper.Companion.dll", "Vesper.Voice.dll", "Vesper.Core.dll", "NAudio.Core.dll", "NAudio.Wasapi.dll",
+               "System.Numerics.Tensors.dll", "sherpa-onnx.dll", "sherpa-onnx-c-api.dll", "onnxruntime.dll") {
     Copy-Item (Join-Path $plugin "bin\Release\$f") $stage
 }
 Copy-Item (Join-Path $plugin "content\VesperHolo") (Join-Path $stage "VesperHolo") -Recurse

@@ -5,7 +5,8 @@ Files the game loads (``install_dir()``)::
 
     SE2Vesper.Loader.dll   the entry (-plugins: or DEV_PLUGINS): loads SE2Vesper.dll inside a try/catch
     SE2Vesper.dll          the plugin; 0Harmony.dll next to it
-    Vesper.Companion.dll   Vesper herself (she runs inside the plugin), with Vesper.Voice.dll, NAudio and sherpa-onnx
+    Vesper.Companion.dll   Vesper herself (she runs inside the plugin), with Vesper.Voice.dll, Vesper.Core.dll, NAudio
+                           and sherpa-onnx
     VesperHolo/            the Vesper Holo Table block (a content project the plugin adds at startup)
 
 Where they are: the release zip's folder (``launch.cmd`` starts the game with them), or ``SE2Vesper/bin/Deploy`` in a
@@ -44,8 +45,9 @@ ENTRY_DLL = "SE2Vesper.Loader.dll"
 PLUGIN_DLL = "SE2Vesper.dll"
 # Vesper herself runs inside the plugin: her assemblies, NAudio (sound) and sherpa-onnx (speech, with its natives)
 # deploy next to it. Without them the link still loads and she stays off.
-COMPANION_FILES = ("Vesper.Companion.dll", "Vesper.Voice.dll", "NAudio.Core.dll", "NAudio.Wasapi.dll",
-                   "System.Numerics.Tensors.dll", "sherpa-onnx.dll", "sherpa-onnx-c-api.dll", "onnxruntime.dll")
+COMPANION_FILES = ("Vesper.Companion.dll", "Vesper.Voice.dll", "Vesper.Core.dll", "NAudio.Core.dll",
+                   "NAudio.Wasapi.dll", "System.Numerics.Tensors.dll", "sherpa-onnx.dll", "sherpa-onnx-c-api.dll",
+                   "onnxruntime.dll")
 PLUGIN_FILES = (ENTRY_DLL, PLUGIN_DLL, "0Harmony.dll") + COMPANION_FILES
 PDB_FILES = ("SE2Vesper.pdb", "SE2Vesper.Loader.pdb")
 HOLO_PROJECT = "VesperHolo"  # SE2Vesper/content/VesperHolo: the Vesper Holo Table block

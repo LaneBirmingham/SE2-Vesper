@@ -300,7 +300,7 @@ public class ParserTests
     [InlineData(-0.4, 0, "-0")]
     [InlineData(1e22, 1, "10000000000000000000000.0")]
     [InlineData(123.456, 3, "123.456")]
-    public void FixedRoundsLikePython(double x, int digits, string expected) => Assert.Equal(expected, Py.Fixed(x, digits));
+    public void FixedRoundsLikePython(double x, int digits, string expected) => Assert.Equal(expected, Py.F(x, digits));
 
     [Fact]
     public void ParseErrorsLookLikeArgparse()
@@ -338,7 +338,7 @@ public class ParserTests
     [InlineData("F0 9F 98", "can't decode bytes in position 0-2: unexpected end of data")]
     public void Utf8ErrorsReadLikePython(string hex, string expected)
     {
-        var e = Assert.Throws<PyUnicodeDecodeException>(() => PyText.DecodeUtf8(Convert.FromHexString(hex.Replace(" ", ""))));
+        var e = Assert.Throws<PyUnicodeDecodeError>(() => Py.DecodeUtf8(Convert.FromHexString(hex.Replace(" ", ""))));
         Assert.Equal("'utf-8' codec " + expected, e.Message);
     }
 
@@ -346,7 +346,7 @@ public class ParserTests
     public void FileErrorsReadLikePython()
     {
         using var tmp = new TempDir();
-        var e = Assert.Throws<PyFileNotFoundException>(() => PyText.Write(Path.Combine(tmp.Path, "nofolder", "x.json"), "x"));
+        var e = Assert.Throws<PyFileNotFoundException>(() => PyPath.WriteText(Path.Combine(tmp.Path, "nofolder", "x.json"), "x"));
         Assert.Equal($"[Errno 2] No such file or directory: {PyJson.ReprString(Path.Combine(tmp.Path, "nofolder", "x.json"))}", e.Message);
     }
 }

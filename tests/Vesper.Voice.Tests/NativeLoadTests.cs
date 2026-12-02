@@ -13,7 +13,7 @@ public sealed class NativeLoadTests : IDisposable
 {
     static readonly string[] Shipped =
     [
-        "Vesper.Voice.dll", "Vesper.Companion.dll", "sherpa-onnx.dll", "NAudio.Core.dll", "NAudio.Wasapi.dll",
+        "Vesper.Voice.dll", "Vesper.Companion.dll", "Vesper.Core.dll", "sherpa-onnx.dll", "NAudio.Core.dll", "NAudio.Wasapi.dll",
         "System.Numerics.Tensors.dll",
     ];
 

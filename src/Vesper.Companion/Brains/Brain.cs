@@ -116,7 +116,7 @@ public static class BrainTools
         }
         catch (Exception e)
         {
-            return Error($"{Py.ErrorName(e)}: {e.Message}");
+            return Error($"{ErrorNames.Of(e)}: {e.Message}");
         }
     }
 

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Vesper.Core.Json;
 using Vesper.Core.Vrb;
@@ -29,7 +30,14 @@ public class PyIndexError(string message) : Exception(message);
 /// <summary>Python's TypeError or AttributeError (not caught by the CLI, as in Python).</summary>
 public class PyTypeError(string message) : Exception(message);
 
-public static class Py
+/// <summary>Python's UnicodeDecodeError (a ValueError): the text says which byte, where and why, as Python's does.</summary>
+public class PyUnicodeDecodeError(string message) : PyValueError(message);
+
+/// <summary>Python's FileNotFoundError for a path: <c>[Errno 2] No such file or directory: 'path'</c>.</summary>
+public sealed class PyFileNotFoundException(string path)
+    : FileNotFoundException($"[Errno 2] No such file or directory: {PyJson.ReprString(PyPath.Norm(path))}", path);
+
+public static partial class Py
 {
     // ---------------------------------------------------------------------------------------------
     // repr / str
@@ -49,6 +57,7 @@ public static class Py
         string s => s,
         char c => c.ToString(),
         Guid g => g.ToString(),
+        JsonValue n when n.GetValueKind() == System.Text.Json.JsonValueKind.String => n.GetValue<string>(),
         _ => Repr(v),
     };
 
@@ -63,6 +72,10 @@ public static class Py
             case float f: sb.Append(PyJson.FloatRepr(f)); return;
             case double d: sb.Append(PyJson.FloatRepr(d)); return;
             case Guid g: sb.Append("UUID('").Append(g.ToString()).Append("')"); return;
+            case JsonValue n: AppendRepr(sb, PyJson.Scalar(n)); return;
+            case JsonObject o:
+                AppendDict(sb, o.Select(kv => new KeyValuePair<string, object?>(kv.Key, kv.Value)));
+                return;
             case Name n:
                 sb.Append("Name(value=");
                 AppendRepr(sb, n.Value);
@@ -137,6 +150,9 @@ public static class Py
         double d => d != 0,
         ICollection c => c.Count > 0,
         Obj o => o.Count > 0,
+        JsonObject o => o.Count > 0,
+        JsonArray a => a.Count > 0,
+        JsonValue n => Truthy(PyJson.Scalar(n)),
         _ when VrbValues.TryInteger(v, out var i) => !i.IsZero,
         _ => true,
     };
@@ -145,7 +161,7 @@ public static class Py
     public static bool Eq(object? a, object? b)
     {
         if (a is null || b is null) return a is null && b is null;
-        if (IsNumber(a) && IsNumber(b))
+        if (IsNumberCore(a) && IsNumberCore(b))
         {
             if (VrbValues.TryInteger(Num(a), out var x) && VrbValues.TryInteger(Num(b), out var y)) return x == y;
             return ToDouble(a) == ToDouble(b);
@@ -154,7 +170,7 @@ public static class Py
         return a.Equals(b);
     }
 
-    private static bool IsNumber(object v) => v is bool or float or double || VrbValues.TryInteger(v, out _);
+    private static bool IsNumberCore(object v) => v is bool or float or double || VrbValues.TryInteger(v, out _);
 
     private static object Num(object v) => v is bool b ? (b ? 1 : 0) : v;
 
@@ -181,6 +197,14 @@ public static class Py
         while (a < b && IsSpace(s[a])) a++;
         while (b > a && IsSpace(s[b - 1])) b--;
         return s[a..b];
+    }
+
+    /// <summary>Python's <c>str.rstrip()</c>.</summary>
+    public static string RStrip(string s)
+    {
+        int b = s.Length;
+        while (b > 0 && IsSpace(s[b - 1])) b--;
+        return s[..b];
     }
 
     /// <summary>Python's sorted() of strings (code point order).</summary>
@@ -293,6 +317,7 @@ public static class Py
         bool b => b ? 1 : 0,
         float f => f,
         double d => d,
+        JsonValue n => Float(PyJson.Scalar(n)),
         _ when VrbValues.TryInteger(v, out var i) => (double)i,
         _ => throw new PyTypeError($"float() argument must be a string or a real number, not '{TypeName(v)}'"),
     };
@@ -326,6 +351,7 @@ public static class Py
         double d => d,
         float f => f,
         bool b => b ? 1 : 0,
+        JsonValue n => AsDouble(PyJson.Scalar(n)),
         _ when VrbValues.TryInteger(v, out var i) => (double)i,
         _ => throw new PyTypeError($"a number is needed, not '{TypeName(v)}'"),
     };
@@ -337,6 +363,9 @@ public static class Py
         string => "str",
         bool => "bool",
         float or double => "float",
+        JsonValue n => TypeName(PyJson.Scalar(n)),
+        JsonObject => "dict",
+        JsonArray => "list",
         IDictionary or IEnumerable<KeyValuePair<string, object?>> => "dict",
         IEnumerable => "list",
         _ when VrbValues.TryInteger(v, out _) => "int",
@@ -1153,9 +1182,11 @@ public static class PyPath
         string prefix = "";
         if (p.StartsWith(@"\\"))
         {
-            // UNC: \\server\share keeps its leading pair
-            prefix = @"\\";
-            p = p[2..];
+            // UNC: \\server\share is the root, as pathlib keeps it (a bare share prints as "\\server\share\")
+            var head = p[2..].Split('\\', StringSplitOptions.RemoveEmptyEntries);
+            if (head.Length < 2) return p;
+            prefix = $@"\\{head[0]}\{head[1]}\";
+            p = string.Join('\\', head.Skip(2));
         }
         else if (p.Length >= 2 && p[1] == ':')
         {
@@ -1200,29 +1231,36 @@ public static class PyPath
         return parent;
     }
 
-    /// <summary><c>path.read_text(encoding="utf-8" or "utf-8-sig")</c>: strict UTF-8 (<see cref="PyValueError"/> like
-    /// UnicodeDecodeError), universal newlines.</summary>
+    /// <summary><c>path.read_text(encoding="utf-8" or "utf-8-sig")</c>: strict UTF-8, universal newlines, and
+    /// Python's errors: <see cref="PyFileNotFoundException"/>, PermissionError for a folder,
+    /// <see cref="PyUnicodeDecodeError"/>.</summary>
     public static string ReadText(string path, bool sig = false)
     {
+        if (!File.Exists(path))
+        {
+            if (Directory.Exists(path))
+                throw new UnauthorizedAccessException($"[Errno 13] Permission denied: {PyJson.ReprString(Norm(path))}");
+            throw new PyFileNotFoundException(path);
+        }
         var bytes = File.ReadAllBytes(path);
         int start = sig && bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF ? 3 : 0;
-        string text;
-        try
-        {
-            text = StrictUtf8.GetString(bytes, start, bytes.Length - start);
-        }
-        catch (DecoderFallbackException e)
-        {
-            throw new PyValueError($"'utf-8' codec can't decode {path}: {e.Message}");
-        }
+        var text = Py.DecodeUtf8(bytes, start);
         return text.Contains('\r') ? text.Replace("\r\n", "\n").Replace('\r', '\n') : text;
     }
 
-    /// <summary><c>path.write_text(text, encoding="utf-8")</c>: newlines become the platform's line end.</summary>
+    /// <summary><c>path.write_text(text, encoding="utf-8")</c>: newlines become the platform's line end; a missing
+    /// folder is <see cref="PyFileNotFoundException"/>, like Python's.</summary>
     public static void WriteText(string path, string text)
     {
         if (Environment.NewLine != "\n") text = text.Replace("\n", Environment.NewLine);
-        File.WriteAllBytes(path, StrictUtf8.GetBytes(text));
+        try
+        {
+            File.WriteAllBytes(path, StrictUtf8.GetBytes(text));
+        }
+        catch (DirectoryNotFoundException)
+        {
+            throw new PyFileNotFoundException(path);
+        }
     }
 
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);

@@ -109,14 +109,14 @@ public sealed class Companion : IAsyncDisposable, IDisposable
         _link = options.Link;
         Paths = new CompanionPaths(options.DataDir);
         Directory.CreateDirectory(Paths.DataDir);
-        _loop = new AsyncLoop("vesper", e => Report("system", $"internal error: {Py.ErrorName(e)}: {e.Message}"));
+        _loop = new AsyncLoop("vesper", e => Report("system", $"internal error: {ErrorNames.Of(e)}: {e.Message}"));
         Hud = new HudLink(new HudState
         {
             PttKey = string.Join("/", Cfg.Ptt), ReadKey = string.Join("/", Cfg.Read),
             SkipKey = string.Join("/", Cfg.Skip), ChatKey = string.Join("/", Cfg.Chat),
         }, _link, f => _loop.InvokeAsync(() => Task.FromResult(f())));
         Jobs = new JobManager(Cfg, options.Jobs, Paths.JobsDir, JobsChanged, JobFinishedAsync, _children,
-            e => Report("system", $"job error: {Py.ErrorName(e)}: {e.Message}"));
+            e => Report("system", $"job error: {ErrorNames.Of(e)}: {e.Message}"));
         Hud.State.JobsFn = () => Jobs.Recent().Select(j => j.View()).ToList();
         var fs = new FileStream(Paths.LogFile, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
         _log = new StreamWriter(fs, new UTF8Encoding(false)) { NewLine = Environment.NewLine };
@@ -321,7 +321,7 @@ public sealed class Companion : IAsyncDisposable, IDisposable
             var ta = _link.CallMethodAsync("asteroids.list", 2.5, ct, ("radius", 1_000_000), ("limit", 3));
             await Task.WhenAll(tw, tm, th, ta);
             var (w, mst, h, a) = (tw.Result, tm.Result, th.Result, ta.Result);
-            var pos = Py.Vec(w.Get("player_position")) ?? [];
+            var pos = JsonNodeExt.Vec(w.Get("player_position")) ?? [];
             lines.Add($"game: world {Py.Repr(w.Get("name"))} loaded, game time {Py.F(w.GetNum("time"))} s, player at "
                       + "[" + string.Join(", ", pos.Select(x => Py.Round(x).ToString(System.Globalization.CultureInfo.InvariantCulture))) + "]"
                       + (Py.Truthy(w.Get("player_grid_name")) ? $", aboard {Py.Repr(w.Get("player_grid_name"))}" : ", on foot"));
@@ -558,7 +558,7 @@ public sealed class Companion : IAsyncDisposable, IDisposable
         }
         catch (Exception e)
         {
-            SayLine("error", $"{Py.ErrorName(e)}: {e.Message}");
+            SayLine("error", $"{ErrorNames.Of(e)}: {e.Message}");
             Set(note: Py.Head($"brain error: {e.Message}", 120));
         }
         finally
@@ -613,7 +613,7 @@ public sealed class Companion : IAsyncDisposable, IDisposable
     }
 
     /// <summary>Changes voice volume/speed/mute, HUD linger or the performance switch now, and keeps them in the
-    /// settings file. Returns what changed. Throws <see cref="FormatException"/> for a value that is not a number.</summary>
+    /// settings file. Returns what changed. Throws <see cref="PyValueError"/> or <see cref="PyTypeError"/> for a value that is not a number.</summary>
     internal JsonObject ApplySettings(JsonObject changes, bool save = true)
     {
         var ch = new JsonObject();
@@ -704,7 +704,7 @@ public sealed class Companion : IAsyncDisposable, IDisposable
             else if (name is "hud" or "linger" && arg.Length > 0) ApplySettings(new JsonObject { ["hud_linger_s"] = Py.Float(arg) });
             else if (name is not ("settings" or "set")) return Prompts.CommandsHelp;
         }
-        catch (FormatException)
+        catch (Exception e) when (e is PyValueError or PyTypeError)
         {
             return Prompts.CommandsHelp;
         }
@@ -757,7 +757,7 @@ public sealed class Companion : IAsyncDisposable, IDisposable
                     }
                 }
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or FormatException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or FormatException or PyValueError or PyTypeError)
             {
                 // being written right now, or not JSON: the next look gets it
             }

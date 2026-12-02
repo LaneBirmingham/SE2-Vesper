@@ -35,28 +35,28 @@ internal static class HoloCommands
 
     static string HoloText(object? r)
     {
-        var tables = Py.Items(Py.Or(Py.Opt(r, "tables"), new List<object?>()));
+        var tables = Py.Items(Py.Or(Py.Get(r, "tables"), new List<object?>()));
         var lines = new List<string>();
         if (tables.Count == 0)
             lines.Add("no holo table: name a block \"Holo Table\" (an LCD on or next to a Table), or `vesper holo attach` at a table");
         foreach (var t in tables)
         {
-            var where = Py.Truthy(Py.Opt(t, "on_table")) ? "on a table" : "above the block";
-            lines.Add($"{Py.Str(Py.Get(t, "name"))} on {Py.Str(Py.Get(t, "grid"))} ({where}{(Py.Truthy(Py.Opt(t, "screen")) ? ", with screen" : "")}): "
-                      + $"radius {Py.F(Py.Get(t, "radius"), 2)} m, showing {Py.Fixed(Py.Num(Py.Get(t, "range")) / 1000, 1)} km, {Py.Str(Py.Get(t, "lines"))} lines");
-            lines.Add($"  {Py.Str(Py.Get(t, "summary"))}");
+            var where = Py.Truthy(Py.Get(t, "on_table")) ? "on a table" : "above the block";
+            lines.Add($"{Py.Str(Py.Item(t, "name"))} on {Py.Str(Py.Item(t, "grid"))} ({where}{(Py.Truthy(Py.Get(t, "screen")) ? ", with screen" : "")}): "
+                      + $"radius {Py.F(Py.Item(t, "radius"), 2)} m, showing {Py.F(Py.AsDouble(Py.Item(t, "range")) / 1000, 1)} km, {Py.Str(Py.Item(t, "lines"))} lines");
+            lines.Add($"  {Py.Str(Py.Item(t, "summary"))}");
         }
-        foreach (var p in Py.Items(Py.Or(Py.Opt(r, "proposals"), new List<object?>())))
-            lines.Add($"proposal: {Py.Str(Py.Get(p, "name"))} ({Py.Str(Py.Get(p, "drone"))}), {(Py.Truthy(Py.Get(p, "ok")) ? "ok" : "BLOCKED")}, "
-                      + $"{Py.Fixed(Py.Num(Py.Get(p, "distance")) / 1000, 1)} km, ~{Dur(Py.Get(p, "seconds"))} (start it, or `vesper holo clear --drone {Py.Str(Py.Get(p, "drone"))}`)");
-        if (Py.Opt(r, "focus") is { } f && Py.Truthy(f))
-            lines.Add($"focus: {Py.Str(Py.Get(f, "label"))}, {Py.F(Py.Get(f, "radius"))} m (`vesper holo focus auto` to follow the action)");
-        var rd = Py.Or(Py.Opt(r, "render"), new JsonDict());
-        var age = Py.Opt(rd, "last_frame_age_s");
-        lines.Add($"render: {Py.Str(Py.Opt(rd, "binding"))}, {Py.Str(Py.Opt(rd, "frames", 0L))} frames"
-                  + (age is not null ? $", last {Py.F(age, 1)} s ago ({Py.Str(Py.Opt(rd, "last_frame_lines", 0L))} lines)" : "")
-                  + (Py.Truthy(Py.Opt(rd, "error")) ? $", error: {Py.Str(Py.Get(rd, "error"))}" : ""));
-        if (Py.Truthy(Py.Opt(r, "compose_error"))) lines.Add($"compose error: {Py.Str(Py.Get(r, "compose_error"))}");
+        foreach (var p in Py.Items(Py.Or(Py.Get(r, "proposals"), new List<object?>())))
+            lines.Add($"proposal: {Py.Str(Py.Item(p, "name"))} ({Py.Str(Py.Item(p, "drone"))}), {(Py.Truthy(Py.Item(p, "ok")) ? "ok" : "BLOCKED")}, "
+                      + $"{Py.F(Py.AsDouble(Py.Item(p, "distance")) / 1000, 1)} km, ~{Dur(Py.Item(p, "seconds"))} (start it, or `vesper holo clear --drone {Py.Str(Py.Item(p, "drone"))}`)");
+        if (Py.Get(r, "focus") is { } f && Py.Truthy(f))
+            lines.Add($"focus: {Py.Str(Py.Item(f, "label"))}, {Py.F(Py.Item(f, "radius"))} m (`vesper holo focus auto` to follow the action)");
+        var rd = Py.Or(Py.Get(r, "render"), new JsonDict());
+        var age = Py.Get(rd, "last_frame_age_s");
+        lines.Add($"render: {Py.Str(Py.Get(rd, "binding"))}, {Py.Str(Py.Get(rd, "frames", 0L))} frames"
+                  + (age is not null ? $", last {Py.F(age, 1)} s ago ({Py.Str(Py.Get(rd, "last_frame_lines", 0L))} lines)" : "")
+                  + (Py.Truthy(Py.Get(rd, "error")) ? $", error: {Py.Str(Py.Item(rd, "error"))}" : ""));
+        if (Py.Truthy(Py.Get(r, "compose_error"))) lines.Add($"compose error: {Py.Str(Py.Item(r, "compose_error"))}");
         return string.Join("\n", lines);
     }
 
@@ -69,18 +69,18 @@ internal static class HoloCommands
     static void Attach(ArgValues a, Cli cli)
     {
         var r = Call(cli, "holo.attach", ("block", a.Str("block")), ("radius", a["radius"]));
-        var b = Py.Get(r, "attached");
-        cli.Emit(r, $"holo table: {Py.Str(Py.Get(b, "name"))} ({Py.Str(Py.Get(b, "type"))}) on {Py.Str(Py.Get(b, "grid_name"))}, "
-                    + $"{Py.F(Py.Get(b, "distance"), 1)} m away\n{Py.Str(Py.Get(r, "note"))}");
+        var b = Py.Item(r, "attached");
+        cli.Emit(r, $"holo table: {Py.Str(Py.Item(b, "name"))} ({Py.Str(Py.Item(b, "type"))}) on {Py.Str(Py.Item(b, "grid_name"))}, "
+                    + $"{Py.F(Py.Item(b, "distance"), 1)} m away\n{Py.Str(Py.Item(r, "note"))}");
     }
 
     static void Blocks(ArgValues a, Cli cli)
     {
         var r = Call(cli, "blocks.near", ("radius", a["radius"]), ("limit", a["limit"]));
-        var rows = Py.Items(Py.Get(r, "blocks")).Select(b => new List<object?>
+        var rows = Py.Items(Py.Item(r, "blocks")).Select(b => new List<object?>
         {
-            Py.Get(b, "name"), Py.Str(Py.Get(b, "type")).Split('_')[0], Py.Get(b, "grid_name"), Py.F(Py.Get(b, "distance"), 1),
-            Py.Truthy(Py.Opt(b, "is_table")) ? "table" : "",
+            Py.Item(b, "name"), Py.Str(Py.Item(b, "type")).Split('_')[0], Py.Item(b, "grid_name"), Py.F(Py.Item(b, "distance"), 1),
+            Py.Truthy(Py.Get(b, "is_table")) ? "table" : "",
         }).ToList();
         cli.Emit(r, rows.Count > 0 ? Tables.Link(rows, ["block", "type", "grid", "m", ""]) : "no blocks nearby");
     }
@@ -88,14 +88,14 @@ internal static class HoloCommands
     static void Detach(ArgValues a, Cli cli)
     {
         var r = Call(cli, "holo.detach", ("block", a.Str("block")));
-        cli.Emit(r, $"detached {Py.Str(Py.Get(r, "detached"))}");
+        cli.Emit(r, $"detached {Py.Str(Py.Item(r, "detached"))}");
     }
 
     static void Clear(ArgValues a, Cli cli)
     {
         var r = Call(cli, "holo.clear", ("drone", a.Str("drone")));
-        var n = Py.Opt(r, "count", Py.Truthy(Py.Get(r, "cleared")) ? 1L : 0L);
-        cli.Emit(r, Py.Truthy(n) ? $"{Py.Str(n)} proposal{(Py.Num(n) != 1 ? "s" : "")} cleared" : "no proposal was shown");
+        var n = Py.Get(r, "count", Py.Truthy(Py.Item(r, "cleared")) ? 1L : 0L);
+        cli.Emit(r, Py.Truthy(n) ? $"{Py.Str(n)} proposal{(Py.AsDouble(n) != 1 ? "s" : "")} cleared" : "no proposal was shown");
     }
 
     static void Focus(ArgValues a, Cli cli)
@@ -107,16 +107,16 @@ internal static class HoloCommands
         {
             try
             {
-                pos = parts.Select(x => (object?)PyNumbers.ParseFloat(x)).ToList();
+                pos = parts.Select(x => (object?)Py.ParseFloat(x)).ToList();
             }
-            catch (FormatException)
+            catch (PyValueError)
             {
                 pos = null;
             }
         }
         var r = Call(cli, "holo.focus", ("target", pos is not null ? null : target), ("position", pos), ("radius", a["radius"]));
-        cli.Emit(r, Equals(Py.Opt(r, "focus"), "auto") ? "following the action"
-            : $"showing {Py.Str(Py.Get(r, "label"))} out to {Py.F(Py.Get(r, "radius"))} m");
+        cli.Emit(r, Equals(Py.Get(r, "focus"), "auto") ? "following the action"
+            : $"showing {Py.Str(Py.Item(r, "label"))} out to {Py.F(Py.Item(r, "radius"))} m");
     }
 
     static void Style(ArgValues a, Cli cli)

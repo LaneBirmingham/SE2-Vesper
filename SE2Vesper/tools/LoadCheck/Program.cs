@@ -95,7 +95,7 @@ try
 {
     var deps = (string)vesper.GetType("SE2Vesper.Hosting.GameCompanion", true)!.GetMethod("CheckDependencies", BindingFlags.Public | BindingFlags.Static)!.Invoke(null, null)!;
     Console.WriteLine("---- companion dependencies ----\n" + deps + "\n--------------------------------");
-    foreach (string name in (string[])["Vesper.Companion", "Vesper.Voice", "NAudio.Core", "NAudio.Wasapi", "System.Numerics.Tensors", "sherpa-onnx"])
+    foreach (string name in (string[])["Vesper.Companion", "Vesper.Voice", "Vesper.Core", "NAudio.Core", "NAudio.Wasapi", "System.Numerics.Tensors", "sherpa-onnx"])
     {
         var asm = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.GetName().Name == name);
         string where = asm is null ? "" : Path.GetDirectoryName(asm.Location) ?? "";
