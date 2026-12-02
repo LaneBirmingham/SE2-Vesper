@@ -81,6 +81,23 @@ public static class HoloControls
         }
     }
 
+    /// <summary>The panel of the table nearest the camera within reach (none when no table is in reach).</summary>
+    public static IReadOnlyList<HoloButton> Panel(IReadOnlyList<(HoloScene Scene, HoloPose Pose)> tables, V3 camera, bool proposal)
+    {
+        (HoloScene Scene, HoloPose Pose)? near = null;
+        double best = Reach;
+        foreach (var t in tables)
+        {
+            double d = V3.Distance(camera, t.Pose.Anchor);
+            if (d < best)
+            {
+                best = d;
+                near = t;
+            }
+        }
+        return near is { } n ? Layout(n.Scene, n.Pose, camera, proposal) : [];
+    }
+
     /// <summary>The button the ray points at (nearest along the ray), or null.</summary>
     public static HoloButton? Hit(IReadOnlyList<HoloButton> buttons, V3 origin, V3 direction)
     {
@@ -117,7 +134,10 @@ public static class HoloControls
         return t > 0 && (oc - d * t).Length <= scene.Radius * 1.1;
     }
 
-    /// <summary>Draws the panel: outlines, the hovered button filled, a press flashing, and the hint under it.</summary>
+    /// <summary>
+    /// Draws the panel: each button on a dark backing that hides the hologram behind it, its outline, the hovered
+    /// button lit, a press flashing, and the hint under it. Call it after the hologram is drawn.
+    /// </summary>
     public static int Draw(IReadOnlyList<HoloButton> buttons, HoloControl? hover, HoloControl? flash, double alpha, IHoloSink sink)
     {
         int n = 0;
@@ -127,6 +147,7 @@ public static class HoloControls
             var c = (b.Control == HoloControl.Go ? HoloPalette.Go : HoloPalette.Control).Fade(alpha * (hot ? 1 : on ? 0.95 : 0.6));
             V3 rx = b.Right * b.HalfWidth, uy = b.Up * b.HalfHeight;
             V3 p0 = b.Center - rx - uy, p1 = b.Center + rx - uy, p2 = b.Center + rx + uy, p3 = b.Center - rx + uy;
+            sink.Fill(p0, p1, p2, p3, HoloPalette.ControlBack.Fade(alpha)); // drawn after the hologram: hides what is behind
             float w = on || hot ? 1.6f : 1f;
             sink.Line(p0, c, p1, c, w);
             sink.Line(p1, c, p2, c, w);

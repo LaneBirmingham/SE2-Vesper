@@ -24,6 +24,7 @@ public class HoloTests
         public readonly List<(V3 P, string Text)> Labels = [];
 
         public void Line(V3 a, HoloColor colorA, V3 b, HoloColor colorB, float width) => Lines.Add((a, b, colorA, width));
+        public void Fill(V3 p0, V3 p1, V3 p2, V3 p3, HoloColor color) { }
         public void Label(V3 position, string text, HoloColor color, double height) => Labels.Add((position, text));
     }
 
@@ -386,6 +387,12 @@ public class HoloPreview
             var (x1, y1, _) = P(a);
             var (x2, y2, _) = P(b);
             Body.Append(System.FormattableString.Invariant($"<line x1='{x1:0.#}' y1='{y1:0.#}' x2='{x2:0.#}' y2='{y2:0.#}' stroke='{C(colorA)}' stroke-width='{width * 1.4:0.##}'/>\n"));
+        }
+
+        public void Fill(V3 p0, V3 p1, V3 p2, V3 p3, HoloColor color)
+        {
+            var pts = string.Join(" ", new[] { p0, p1, p2, p3 }.Select(p => P(p)).Select(p => System.FormattableString.Invariant($"{p.X:0.#},{p.Y:0.#}")));
+            Body.Append($"<polygon points='{pts}' fill='{C(color)}'/>\n");
         }
 
         public void Label(V3 position, string text, HoloColor color, double height)

@@ -46,29 +46,20 @@ internal static class HoloInput
         return (t.Position.ToV3(), (q * new V3(0, 0, -1)).Normalized(), (q * V3.UnitY).Normalized());
     }
 
-    /// <summary>Draws the panel of the table nearest the camera and handles its keys. Returns the lines drawn.</summary>
-    public static int Frame(HoloHost host, IReadOnlyList<(HoloScene Scene, HoloPose Pose)> tables, V3 cam, V3 fwd, double now, double alpha, IHoloSink sink)
+    /// <summary>
+    /// Draws the panel (<see cref="HoloControls.Panel"/>, empty when no table is in reach) and handles its keys.
+    /// Returns the lines drawn.
+    /// </summary>
+    public static int Frame(HoloHost host, IReadOnlyList<HoloButton> buttons, V3 cam, V3 fwd, double now, double alpha, IHoloSink sink)
     {
-        (HoloScene Scene, HoloPose Pose)? near = null;
-        double best = HoloControls.Reach;
-        foreach (var t in tables)
-        {
-            double d = V3.Distance(cam, t.Pose.Anchor);
-            if (d < best)
-            {
-                best = d;
-                near = t;
-            }
-        }
         bool front = GameInFront();
         bool insert = front && Down(VkInsert), pgUp = front && Down(VkPageUp), pgDn = front && Down(VkPageDown);
         bool pressInsert = insert && !_insert, pressUp = pgUp && !_pgUp, pressDn = pgDn && !_pgDn;
         _insert = insert;
         _pgUp = pgUp;
         _pgDn = pgDn;
-        if (near is not { } n)
+        if (buttons.Count == 0)
             return 0;
-        var buttons = HoloControls.Layout(n.Scene, n.Pose, cam, host.Proposals.Count > 0);
         var hover = HoloControls.Hit(buttons, cam, fwd);
         if (pressInsert && hover is not null)
             Fire(host, hover.Control, now);
@@ -76,7 +67,7 @@ internal static class HoloInput
             Fire(host, pressUp ? HoloControl.ZoomIn : HoloControl.ZoomOut, now);
         var flash = now < _flashUntil ? _flash : null;
         int lines = HoloControls.Draw(buttons, hover?.Control, flash, alpha, sink);
-        if (host.Toast is { } toast && buttons.Count > 0)
+        if (host.Toast is { } toast)
         {
             var top = buttons[0];
             V3 above = buttons.Take(6).Aggregate(V3.Zero, (s, b) => s + b.Center) / System.Math.Min(6, buttons.Count);

@@ -64,6 +64,8 @@ public readonly record struct HoloPose(V3 Anchor, Q Grid, Q Table);
 public interface IHoloSink
 {
     void Line(V3 a, HoloColor colorA, V3 b, HoloColor colorB, float width);
+    /// <summary>A filled quad (corners in order around it), drawn over what was drawn before it.</summary>
+    void Fill(V3 p0, V3 p1, V3 p2, V3 p3, HoloColor color);
     /// <summary>Text centered on <paramref name="position"/>, <paramref name="height"/> world meters tall.</summary>
     void Label(V3 position, string text, HoloColor color, double height);
 }
@@ -214,6 +216,8 @@ public static class HoloPalette
     public static readonly HoloColor Scan = HoloColor.Hex(0x9FEFFF, 110);
     public static readonly HoloColor Text = HoloColor.Hex(0xBFF3FF, 235);
     public static readonly HoloColor Control = HoloColor.Hex(0x7FE3FF, 230);
+    /// <summary>A button's backing: hides the hologram lines behind it so the caption reads (the HUD panel's navy).</summary>
+    public static readonly HoloColor ControlBack = HoloColor.Hex(0x001C2A, 235);
     public static readonly HoloColor Go = HoloColor.Hex(0x5CFF9D, 240);
     public static readonly HoloColor Label = HoloColor.Hex(0xFFFFFF, 250);
     /// <summary>The scan range sphere: faint, it frames the map without covering it.</summary>
