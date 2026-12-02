@@ -92,7 +92,7 @@ public class HudTests
         h.Start();
         h.Touch(5);
         Assert.True(await TestEnv.Eventually(() => link.Calls.Count >= 1));
-        Assert.True(h.Connected);
+        Assert.True(await TestEnv.Eventually(() => h.Connected)); // set once the call returns, a moment after it is recorded
         await h.StopAsync();
         Assert.False((bool)link.Calls[^1].Args["state"]!["visible"]!); // the HUD comes down when she stops
     }

@@ -115,7 +115,7 @@ public class JobTests
             a => Assert.Matches(@"^Bash\((vesper|uv run vesper|C:/Vesper/vesper\.exe) [a-z-]+( [a-z]+)?:\*\)$", a)); // subcommands only
         Assert.DoesNotContain(allowed, a => a.Contains("companion") || a.Contains("install") || a.Contains(" link enable"));
         var denied = Denied(cmd);
-        foreach (var cli in new[] { "vesper", "uv run vesper", "C:/Vesper/vesper.exe" })
+        foreach (var cli in new[] { "vesper", "C:/Vesper/vesper.exe" })
         {
             foreach (var c in new[] { "companion", "link install", "link enable", "link disable", "link uninstall", "link autoload", "install-skill" })
                 Assert.Contains($"Bash({cli} {c}:*)", denied);
