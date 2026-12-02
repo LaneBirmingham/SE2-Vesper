@@ -111,7 +111,7 @@ internal static class LinkCommands
 
     static void Check(ArgValues a, Cli cli)
     {
-        var target = a.Str("dir") is { } d ? PyPath.Str(d) : null;
+        var target = a.Str("dir") is { } d ? Vesper.Core.Link.PyPath.Str(d) : null;
         if (a.Flag("built")) target = Plugin.Build(log: cli.Log);
         var (ok, report) = Plugin.LoadCheck(target, cli.Log);
         cli.Emit(new JsonDict { ["passed"] = ok, ["report"] = report }, report);
@@ -120,7 +120,7 @@ internal static class LinkCommands
 
     static void InstallCmd(ArgValues a, Cli cli)
     {
-        var src = a.Str("from_dir") is { } from ? PyPath.Str(from) : Plugin.Build(a.Str("configuration")!, cli.Log);
+        var src = a.Str("from_dir") is { } from ? Vesper.Core.Link.PyPath.Str(from) : Plugin.Build(a.Str("configuration")!, cli.Log);
         var copied = Plugin.InstallFrom(src);
         var msg = new List<string> { $"installed {copied.Count} files to {Plugin.InstallDir()}" };
         msg.AddRange(Plugin.RemoveLegacy());
@@ -158,7 +158,7 @@ internal static class LinkCommands
     /// <summary>Testing aid: the next time the main menu opens, it presses Continue by itself (once).</summary>
     static void Autoload(ArgValues a, Cli cli)
     {
-        var f = Path.Combine(PyPath.Str(Paths.LinkDir()), "autoload");
+        var f = Path.Combine(Vesper.Core.Link.PyPath.Str(Paths.LinkDir()), "autoload");
         Directory.CreateDirectory(Path.GetDirectoryName(f)!);
         PyText.Write(f, "continue\n");
         cli.Emit(new JsonDict { ["file"] = f }, $"the next main menu continues the latest world by itself ({f})");
