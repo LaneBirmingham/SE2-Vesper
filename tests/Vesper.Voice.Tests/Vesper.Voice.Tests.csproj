@@ -13,7 +13,7 @@
     <ProjectReference Include="..\Vesper.Voice.LoadHost\Vesper.Voice.LoadHost.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Xunit.SkippableFact" Version="1.5.23" />
+    <PackageReference Include="Xunit.SkippableFact" Version="1.5.85" />
   </ItemGroup>
   <ItemGroup>
     <!-- Like the code under test: WASAPI, Windows only. -->
